@@ -71,16 +71,16 @@
     const barFill = node('i');
     bar.append(barFill);
     const triggerText = node('span', 'prism-vial-trigger-text');
-    const weekly = node('span', 'prism-vial-quota');
-    weekly.dataset.prismVialQuota = 'weekly';
     const five = node('span', 'prism-vial-quota');
     five.dataset.prismVialQuota = 'five';
+    const weekly = node('span', 'prism-vial-quota');
+    weekly.dataset.prismVialQuota = 'weekly';
     const divider = node('span', 'prism-vial-divider', '·');
     divider.setAttribute('aria-hidden', 'true');
     const liveReadout = node('span', 'prism-vial-live-readout');
     const ctxReadout = node('span', 'prism-vial-trigger-context');
     ctxReadout.append(gauge, bar, triggerText);
-    trigger.append(weekly, five, divider, liveReadout, ctxReadout);
+    trigger.append(five, weekly, divider, liveReadout, ctxReadout);
     root.append(trigger);
     parent.append(root);
 
@@ -184,7 +184,9 @@
       notation: 'compact', maximumFractionDigits: 1,
     }).format(value);
     const displayMode = () => cfg.contextVialMode || 'physical';
+    let isHeroFallback = false;
     const isActiveConversation = () => Boolean(root.closest('[data-conversation-content][data-content-phase="active"]'));
+    const isHeroScreen = () => Boolean(root.closest('[data-conversation-content][data-content-phase="hero"]'));
     const canAnimate = () => !reduceMotion.matches && document.body.dataset.prismMotion !== 'off';
     const percentage = () => data.occupied === null ? '—' : Math.round(data.occupied * 100) + '%';
     const caution = () => data.occupied !== null && data.occupied >= (cfg.contextGuard === 'on'
@@ -212,38 +214,26 @@
         const panelWidth = panel.getBoundingClientRect().width;
         if (anchor.width === 0) return close();
         const height = panel.getBoundingClientRect().height;
-        if (modelPanel?.isConnected) {
-          // The compact menu anchors its own vial. Keep both elements in
-          // one coordinate system while the DSH sidebar is moving.
-          if (modelPanel.classList.contains('prism-model-popover')) {
-            panel.removeAttribute('data-model-inline');
-            panel.style.removeProperty('left');
-            panel.style.removeProperty('top');
-            return;
-          }
-          const target = modelPanel.getBoundingClientRect();
-          const gap = 8;
-          const right = target.right + gap;
-          const left = target.left - panelWidth - gap;
-          const above = target.top - height - gap;
-          const inside = modelPanel instanceof HTMLDialogElement && right + panelWidth > window.innerWidth - gap
-            && left < gap && above < gap;
-          panel.toggleAttribute('data-model-inline', inside);
-          if (inside) {
-            panel.style.removeProperty('left');
-            panel.style.removeProperty('top');
-          } else {
-            const x = right + panelWidth <= window.innerWidth - gap ? right : left >= gap ? left : target.right - panelWidth;
-            const y = x === right || x === left ? target.bottom - height : above >= gap ? above : target.bottom + gap;
-            panel.style.left = clamp(x, 8, window.innerWidth - panelWidth - 8) + 'px';
-            panel.style.top = clamp(y, 8, window.innerHeight - height - 8) + 'px';
-          }
-          return;
-        }
         panel.removeAttribute('data-model-inline');
-        panel.style.left = clamp(anchor.right - panelWidth, 8, window.innerWidth - panelWidth - 8) + 'px';
-        const top = anchor.top - height - 7;
-        panel.style.top = clamp(top > 8 ? top : anchor.bottom + 7, 8, window.innerHeight - height - 8) + 'px';
+
+        // Center cleanly over the telemetry bar / composer card, and anchor ABOVE
+        // the composer card so the vial never covers the input textarea or skews left.
+        const composerCard = root.closest('[data-composer-seat], [data-conversation-content]')
+          ?.querySelector('[data-composer-card]');
+        const cardRect = composerCard?.getBoundingClientRect();
+        const refCenter = cardRect && cardRect.width > 0
+          ? cardRect.left + cardRect.width / 2
+          : anchor.left + anchor.width / 2;
+        const left = clamp(refCenter - panelWidth / 2, 12, window.innerWidth - panelWidth - 12);
+        const preferredTop = cardRect && cardRect.height > 0
+          ? cardRect.top - height - 10
+          : anchor.top - height - 10;
+        const fallbackTop = anchor.top - height - 8;
+        const top = preferredTop >= 12
+          ? preferredTop
+          : (fallbackTop >= 12 ? fallbackTop : clamp(anchor.bottom + 8, 12, window.innerHeight - height - 12));
+        panel.style.left = Math.round(left) + 'px';
+        panel.style.top = Math.round(top) + 'px';
       });
     }
 
@@ -294,30 +284,53 @@
     function draw() {
       const physical = displayMode() === 'physical';
       const critical = caution();
-      root.hidden = displayMode() === 'off' || !isActiveConversation();
+      const telemetryOff = cfg.telemetryModule === 'off';
+      const inPlace = isHeroFallback ? isHeroScreen() : isActiveConversation();
+      root.hidden = (displayMode() === 'off' && telemetryOff) || !inPlace;
       root.dataset.vialMode = physical ? 'vial' : 'bar';
       root.dataset.warn = String(critical);
       if (root.hidden && open) close();
       root.dataset.vialAvailable = String(data.occupied !== null);
       const text = percentage();
       triggerText.textContent = 'Ctx ' + text;
-      const weeklyLabel = translate('周', 'Week');
-      const fiveLabel = translate('5 小时', '5 hours');
-      const quotaHint = translate('DSH 尚未提供配额读数', 'DSH has not reported quota readings');
-      const windows = [[weeklyLabel, quotaReadings?.weekly, weekly], [fiveLabel, quotaReadings?.fiveHour, five]];
-      windows.forEach(([label, details, control], index) => {
+
+      const requestedSet = new Set(
+        (cfg.telemetryMetrics || 'auto,speed,cache,context').split(',').map(s => s.trim()).filter(Boolean),
+      );
+      const showAllAuto = requestedSet.has('auto') || requestedSet.size === 0;
+      const showFive = !telemetryOff && (showAllAuto || requestedSet.has('five'));
+      const showWeek = !telemetryOff && (showAllAuto || requestedSet.has('week') || cfg.telemetryQuotaMode === 'both');
+      const showSpeed = !telemetryOff && (showAllAuto || requestedSet.has('speed'));
+      const showCache = !telemetryOff && (showAllAuto || requestedSet.has('cache'));
+      const showTtft = !telemetryOff && requestedSet.has('ttft');
+      const showContext = displayMode() !== 'off' && (showAllAuto || requestedSet.has('context'));
+
+      const fiveLabel = translate('5h', '5h');
+      const weeklyLabel = translate('周', 'Wk');
+      const quotaHint = translate('仅 Our Free Model 订阅账号提供 5h/周额度，普通模型无此限额', '5h/weekly quotas apply to Our Free Model subscriptions');
+      const windows = [[fiveLabel, quotaReadings?.fiveHour, five, showFive], [weeklyLabel, quotaReadings?.weekly, weekly, showWeek]];
+      windows.forEach(([label, details, control, shown], index) => {
         const value = count(details?.remainingPercent);
         const reading = value !== null && value <= 100 ? Math.round(value) + '%' : '—';
         control.textContent = label + ' ' + reading;
+        control.hidden = !shown;
         control.title = reading === '—' ? quotaHint : translate('本机缓存额度余量', 'Remaining quota from the local cache');
-        quotaWindows[index].textContent = label;
+        quotaWindows[index].textContent = index === 0 ? translate('5 小时', '5 hours') : translate('周', 'Week');
         quotaWindows[index].nextElementSibling.textContent = reading;
       });
-      trigger.setAttribute('aria-label', `${translate('用量和上下文试管', 'Usage and context vial')} ${weekly.textContent} ${five.textContent} Ctx ${text}`);
-      const quick = [data.tps === null ? '' : format(data.tps) + ' t/s',
-        data.cache === null ? '' : translate('缓存', 'Cache') + ' ' + (data.cache * 100).toFixed(0) + '%'].filter(Boolean);
+      trigger.setAttribute('aria-label', `${translate('用量和上下文试管', 'Usage and context vial')} ${five.textContent} ${weekly.textContent} Ctx ${text}`);
+
+      const quick = [];
+      if (showSpeed) quick.push(data.tps === null ? '— t/s' : format(data.tps) + ' t/s');
+      if (showTtft) quick.push(data.ttft === null ? 'TTFT —' : (data.ttft / 1000).toFixed(2) + 's');
+      if (showCache) quick.push(translate('缓存', 'Cache') + ' ' + (data.cache === null ? '—' : (data.cache * 100).toFixed(0) + '%'));
       liveReadout.textContent = quick.join(' · ');
       liveReadout.hidden = !quick.length;
+      liveReadout.title = isHeroFallback
+        ? translate('本机历史均值 · 发送消息后切换为当前会话实时读数', 'Local historical average · switches to live session metrics after sending')
+        : translate('当前会话实时生成速度与缓存命中率', 'Live session decode speed and cache hit rate');
+      divider.hidden = (!showFive && !showWeek) || (!quick.length && !showContext);
+      ctxReadout.hidden = !showContext;
       gauge.toggleAttribute('hidden', !physical);
       bar.hidden = physical;
       barFill.style.width = (data.occupied || 0) * 100 + '%';
@@ -336,7 +349,7 @@
       pctText.textContent = text;
       rate.textContent = data.tps === null ? '— t/s' : format(data.tps) + ' t/s';
       title.textContent = translate('上下文用量', 'Context usage');
-      statusLabel.textContent = translate('本机会话', 'Local session');
+      statusLabel.textContent = isHeroFallback ? translate('新会话就绪', 'Ready') : translate('本机会话', 'Local session');
       mode.textContent = physical ? translate('试管', 'Vial') : translate('长条', 'Bar');
       mode.setAttribute('aria-label', physical ? translate('切换为极简长条', 'Switch to compact bar')
         : translate('切换为实体试管', 'Switch to physical vial'));
@@ -519,8 +532,22 @@
     draw();
     return {
       root, setModelPanel,
+      setHeroMode(flag) { isHeroFallback = Boolean(flag); draw(); },
+      setHeroSummary(summary) {
+        if (!isHeroFallback || !summary) return;
+        data = {
+          ...data,
+          tps: Number.isFinite(summary.avgTps) ? summary.avgTps : null,
+          ttft: Number.isFinite(summary.avgTtftMs) ? summary.avgTtftMs : null,
+          cache: Number.isFinite(summary.cacheHitRate) ? summary.cacheHitRate : null,
+          total: Number.isFinite(summary.totalTokens) ? summary.totalTokens : null,
+        };
+        cfg = getConfig();
+        draw();
+      },
       syncPhase() {
         const hidden = root.hidden;
+        cfg = getConfig();
         draw();
         if (hidden && !root.hidden) requestQuota();
       },
@@ -548,31 +575,63 @@
     let explicitPicker;
     let pending = 0;
 
-    function scanModelPicker() {
-      pending = 0;
-      if (explicitPicker && (!explicitPicker.element.isConnected ||
-          (explicitPicker.element instanceof HTMLDialogElement && !explicitPicker.element.open))) explicitPicker = null;
-      const element = explicitPicker?.element || document.querySelector('[data-model-menu]');
-      const opener = explicitPicker?.opener || (element?.id && document.querySelector(`[aria-controls="${CSS.escape(element.id)}"]`));
-      const scope = opener?.closest?.('[data-conversation-content]');
-      const eligible = element ? [...liveViews].filter(view => view.root.isConnected && !view.root.hidden && view.root.getClientRects().length) : [];
-      const selected = scope ? eligible.find(view => view.root.closest('[data-conversation-content]') === scope)
-        : eligible.find(view => view.root.closest('[data-conversation-variant="main"]')) || eligible[0];
-      if (linkedView && linkedView !== selected) linkedView.setModelPanel(null);
-      linkedView = selected;
-      linkedView?.setModelPanel(element);
-    }
-
-    function scheduleModelPicker() {
-      if (!pending) pending = window.requestAnimationFrame(scanModelPicker);
-    }
-
-    function setModelPicker(open, element, opener) {
-      if (open && element instanceof HTMLElement) explicitPicker = { element, opener };
-      else if (!element || explicitPicker?.element === element) explicitPicker = null;
-      scheduleModelPicker();
-    }
+    // Model selector / 3D keyboard remain clean and independent; the vial opens
+    // directly above the composer when the user hovers or clicks the telemetry bar.
+    function setModelPicker() {}
     syncModelPicker = setModelPicker;
+
+    let heroHost = null;
+    let heroView = null;
+    let heroSummary = null;
+    let heroFetchAt = 0;
+
+    function refreshHeroSummary() {
+      if (Date.now() - heroFetchAt < 15000 && heroSummary) {
+        heroView?.setHeroSummary(heroSummary);
+        return;
+      }
+      heroFetchAt = Date.now();
+      void fetch(new URL('api/obsidian-prism/usage', document.baseURI))
+        .then(r => (r.ok ? r.json() : null))
+        .then(json => {
+          if (json?.ok) {
+            heroSummary = json;
+            heroView?.setHeroSummary(json);
+          }
+        })
+        .catch(() => {});
+    }
+
+    function syncHeroSeat() {
+      pending = 0;
+      const cfg = getConfig();
+      const heroDock = document.querySelector('[data-conversation-content][data-content-phase="hero"] [data-composer-dock]');
+      const disabled = cfg.telemetryModule === 'off' && cfg.contextVialMode === 'off';
+      if (!heroDock || disabled) {
+        heroView?.dispose();
+        heroView = null;
+        heroHost?.remove();
+        heroHost = null;
+        return;
+      }
+      if (!heroHost || !heroHost.isConnected || heroHost.previousElementSibling !== heroDock) {
+        heroView?.dispose();
+        heroHost?.remove();
+        heroHost = node('div', 'prism-vial-hero-dock');
+        heroHost.dataset.prismVialHost = 'hero';
+        heroDock.after(heroHost);
+        heroView = mount(heroHost, getConfig, setConfig);
+        heroView.setHeroMode(true);
+        refreshHeroSummary();
+      } else {
+        heroView?.syncPhase();
+        refreshHeroSummary();
+      }
+    }
+
+    function scheduleSyncHero() {
+      if (!pending) pending = window.requestAnimationFrame(syncHeroSeat);
+    }
 
     function ProjectionSeat(props) {
       const ref = React.useRef(null);
@@ -590,7 +649,7 @@
         const current = mount(ref.current, getConfig, setConfig);
         view.current = current;
         liveViews.add(current);
-        scheduleModelPicker();
+        scheduleSyncHero();
         return () => {
           if (linkedView === current) linkedView = null;
           current.dispose();
@@ -600,31 +659,43 @@
       }, []);
       React.useLayoutEffect(() => {
         view.current?.update({ context, breakdown, usage, stats, running, modelSelection });
-        scheduleModelPicker();
+        scheduleSyncHero();
       }, [config, context, breakdown, usage, stats, running, modelSelection]);
       return React.createElement('span', { ref, className: 'prism-vial-host',
-        'data-prism-vial-host': 'session', hidden: config.contextVialMode === 'off' });
+        'data-prism-vial-host': 'session', hidden: config.contextVialMode === 'off' && config.telemetryModule === 'off' });
     }
 
     const StatSeat = props => typeof props.useProjection === 'function'
       ? React.createElement(ProjectionSeat, props) : null;
 
     ctx.slots.inject(nativeSlot, () => ctx.slots.register({ name: nativeSlot, id: 'prism-local-session-stats', order: 12 }, StatSeat));
+    const unsubscribeConfig = typeof subscribe === 'function' ? subscribe(() => {
+      for (const view of liveViews) view.syncPhase();
+      scheduleSyncHero();
+    }) : null;
     const observer = new MutationObserver(records => {
-      const selector = '[data-model-menu], #prism-dsh-model-picker';
       if (records.some(record => record.attributeName === 'data-content-phase')) {
         for (const view of liveViews) view.syncPhase();
-        scheduleModelPicker();
+        scheduleSyncHero();
+        return;
       }
-      if (records.some(record => record.target.matches?.(selector) ||
-          [...record.addedNodes, ...record.removedNodes].some(item => item.matches?.(selector) || item.querySelector?.(selector)))) {
-        scheduleModelPicker();
+      if (records.some(record => record.type === 'childList' && (
+        [...record.addedNodes, ...record.removedNodes].some(item => item instanceof Element &&
+          (item.matches?.('[data-composer-dock], [data-conversation-content]') || item.querySelector?.('[data-composer-dock]')))
+      ))) {
+        scheduleSyncHero();
       }
     });
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'data-content-phase'] });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-content-phase'] });
+    scheduleSyncHero();
     const stop = () => {
       observer.disconnect();
+      unsubscribeConfig?.();
       window.cancelAnimationFrame(pending);
+      heroView?.dispose();
+      heroHost?.remove();
+      heroView = null;
+      heroHost = null;
       for (const view of liveViews) view.dispose();
       liveViews.clear();
       linkedView = null;

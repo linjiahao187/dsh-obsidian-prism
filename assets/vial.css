@@ -11,8 +11,20 @@
   align-items: center;
 }
 
+.prism-vial-hero-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: var(--dsh-composer-card-max-width, 100%);
+  padding-top: 6px;
+}
+
+/* Hide duplicate native ContextMeter and native StatsPills while Prism's unified telemetry bar is active */
 [data-composer-dock]:has(.prism-dsh-vial-seat:not([hidden]))
-  > span:not(.prism-vial-host):has(> button[aria-haspopup="dialog"] svg circle) {
+  > span:not(.prism-vial-host):has(> button[aria-haspopup="dialog"] svg circle),
+body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-seat:not([hidden]))
+  > *:not(.prism-vial-host):is([data-composer-stat], :has([data-composer-stat])) {
   display: none;
 }
 
@@ -366,7 +378,7 @@
   .prism-vial-source { display: none; }
 }
 
-@media (max-width: 620px) {
+@media (max-width: 420px) {
   .prism-vial-live-readout { display: none; }
 }
 
