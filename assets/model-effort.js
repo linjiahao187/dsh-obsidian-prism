@@ -44,7 +44,7 @@
     if (entries[key] === effort || (effort == null && !Object.hasOwn(entries, key))) return;
     if (effort == null) delete entries[key];
     else entries[key] = effort;
-    await saveSettings({ effortEntries: entries }, { rerender: false });
+    await saveSettings({ effortEntries: entries }, { rerender: false, presentation: false });
   }
 
   function register(ctx, React, getConfig, save) {

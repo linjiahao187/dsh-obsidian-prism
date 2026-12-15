@@ -77,7 +77,7 @@
     team?.mount(usage, anchor, controller.signal);
 
     let dead = false, pending = false, rows = [], error = '', selection = '', slider, sliderKey = '';
-    let usageId = 0, showTimer, hideTimer, placeFrame;
+    let usageId = 0, showTimer, hideTimer, placeFrame, placedOnce = false, renderedRowsKey = '', renderedMap = new Map();
     const seat = {
       effortLevels: [], currentEffort: null, locked: false, baseName: '',
       selectEffort(item) {
@@ -91,7 +91,7 @@
 
     function layout() {
       if (dead) return;
-      if (!anchor.isConnected || !anchor.getClientRects().length || !canOpen()) return close(false);
+      if (!anchor.isConnected || !anchor.getClientRects().length || (!canOpen() && !pending)) return close(false);
       const b = anchor.getBoundingClientRect();
       const zoom = dialog.currentCSSZoom || 1;
       const w = innerWidth / zoom, h = innerHeight / zoom;
@@ -181,7 +181,8 @@
       }
       content.append(node('small','prism-model-cache',info ? L('来自 Our Free Model 本地缓存', 'From Our Free Model local cache')
         : L('当前模型没有可用的本地额度记录。', 'No cached quota for this model.')));
-      layout();
+      if (!placedOnce) { placedOnce = true; layout(); }
+      else schedule();
     }
 
     function rowEffort(row, state) {
@@ -205,24 +206,58 @@
         if (seen.has(row.model.name)) duplicates.add(row.model.name);
         seen.add(row.model.name);
       }
+      const disabled = String(pending || busy(state));
+      const rowsKey = JSON.stringify([
+        query,
+        selection,
+        matches.map(r => [r.provider, r.model.id, r.model.name, duplicates.has(r.model.name) ? r.providerName : (r.model.badge?.text ?? ''), Boolean(r.model.description)]),
+      ]);
+      if (rowsKey === renderedRowsKey && renderedMap.size === matches.length) {
+        for (const row of matches) {
+          const entry = renderedMap.get(keyOf(row));
+          if (!entry) continue;
+          entry.el.setAttribute('aria-disabled', disabled);
+          const { level, color } = rowEffort(row, state);
+          if (level) {
+            if (!entry.tier) {
+              entry.tier = node('span', 'prism-model-tier', level.label);
+              entry.nameEl.after(entry.tier);
+            } else if (entry.tier.textContent !== level.label) {
+              entry.tier.textContent = level.label;
+            }
+            if (entry.tier.style.color !== (color || '')) entry.tier.style.color = color || '';
+          } else if (entry.tier) {
+            entry.tier.remove();
+            entry.tier = null;
+          }
+        }
+        note.textContent = error || (matches.length ? '' : query ? L('没有匹配的模型','No matching models')
+          : state.status === 'loading' ? L('正在读取模型…','Loading models…') : L('当前没有可用的模型','No available models'));
+        note.hidden = !note.textContent;
+        list.hidden = !matches.length;
+        return;
+      }
       const y = list.scrollTop;
+      const nextMap = new Map();
       const nodes = matches.map(row => {
         const selected = keyOf(row) === selection;
         const el = button('prism-model-item');
         el.setAttribute('role', 'menuitemradio');
         el.setAttribute('aria-checked', String(selected));
-        el.setAttribute('aria-disabled', String(pending || busy(state)));
+        el.setAttribute('aria-disabled', disabled);
         el.tabIndex = -1;
         el.title = [row.model.name, row.providerName, row.model.description].filter(Boolean).join(' · ');
         const icon = node('span', 'prism-model-mark');
         icon.dataset.brand = brand(row.model.name);
         const { level, color } = rowEffort(row, state);
         const badge = row.model.badge?.text;
-        el.append(icon, node('span', 'prism-model-name', row.model.name));
+        const nameEl = node('span', 'prism-model-name', row.model.name);
+        el.append(icon, nameEl);
+        let tier = null;
         if (level) {
-          const tag = node('span', 'prism-model-tier', level.label);
-          if (color) tag.style.color = color;
-          el.append(tag);
+          tier = node('span', 'prism-model-tier', level.label);
+          if (color) tier.style.color = color;
+          el.append(tier);
         }
         if (duplicates.has(row.model.name) || typeof badge === 'string') {
           el.append(node('span','prism-model-tag',duplicates.has(row.model.name) ? row.providerName : badge));
@@ -235,8 +270,11 @@
         }
         if (selected) el.append(node('span', 'prism-model-check'));
         el.onclick = () => void choose(row);
+        nextMap.set(keyOf(row), { el, nameEl, tier });
         return el;
       });
+      renderedRowsKey = rowsKey;
+      renderedMap = nextMap;
       const cursor = nodes.find(item => item.getAttribute('aria-checked') === 'true') || nodes[0];
       if (cursor) cursor.tabIndex = 0;
       const oldFocus = list.contains(document.activeElement);
@@ -251,7 +289,7 @@
 
     function render(focus = false) {
       if (dead) return;
-      if (!canOpen() || !anchor.isConnected) return close(false);
+      if ((!canOpen() && !pending) || !anchor.isConnected) return close(false);
       const state = directory.store.getSnapshot();
       rows = (state.groups ?? []).flatMap(group => group.models.map(model => ({
         provider: group.id, providerName: group.name || group.id, model,
@@ -281,7 +319,8 @@
         if (slider) slider.refresh();
         else slider = window.PrismDshSlider.mount({ container:mount, row:effort, valueElement:value, seat, title, document, window });
       }
-      layout();
+      if (!placedOnce) { placedOnce = true; layout(); }
+      else schedule();
     }
 
     async function choose(row, effortId) {

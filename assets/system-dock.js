@@ -26,6 +26,7 @@
     ['engine-advanced', 'engine-advanced', null, '高级设置', 'Advanced settings'],
     ['network-proxy', 'network-proxy', null, '网络代理', 'Network proxy'],
     ['about-version', 'about-version', null, '版本与更新', 'Version & updates'],
+    ['autoCheckUpdates', 'about-version', 'autoCheckUpdates', '自动检查更新并提示', 'Auto-check updates'],
   ];
   let settingsSubtab = 'modules';
   let settingsFeedback;
@@ -416,8 +417,18 @@
         }
       }
 
+      const autoUpdateRow = kit.switchRow(vm, {
+        key: 'autoCheckUpdates', fieldId: 'autoCheckUpdates', rowClass: 'dock-row', labelWrapClass: 'dock-row-info',
+        labelClass: 'dock-row-label', title: l('启动时自动检查更新并弹窗提示', 'Auto-check and notify on updates'),
+        desc: l('发现新版时在右下角轻提示，可直接一键更新。', 'Shows a non-intrusive notice when a newer release is available.'),
+        checked: current().autoCheckUpdates !== false, reset: false,
+        onChange: async checked => {
+          try { await save({ autoCheckUpdates: checked }); saved(); } catch { saveError(); }
+        },
+      });
       const about = card('about-version', l('版本与更新', 'Version & updates'), [
         statusRow(l('当前版本', 'Current version'), text('span', 'dock-badge', 'v' + String(version).replace(/^v/i, ''))),
+        autoUpdateRow,
         div('dock-row', [updateStatus, div('dock-btn-row', [checkBtn, applyBtn])]),
         muted(l('Obsidian Prism 适配版 · GPL-3.0-only（基于 RMvdesi/obsidian-prism）', 'Obsidian Prism Port · GPL-3.0-only (based on RMvdesi/obsidian-prism)')),
       ]);
@@ -475,5 +486,102 @@
     draw();
   }
 
-  window.PrismDshSystem = Object.freeze({ render, getSearchItems });
+  const AUTO_CHECK_KEY = 'dsh-prism:last-update-check-at';
+  const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+  function showUpdateBanner({ latestVersion, currentVersion, channel, save, signal }) {
+    if (signal?.aborted || document.getElementById('dsh-prism-update-banner')) return;
+    const isZh = String(document.documentElement.dataset.agCsLanguage || document.documentElement.lang || navigator.language).startsWith('zh');
+    const L = (zh, en) => isZh ? zh : en;
+    const banner = document.createElement('aside');
+    banner.id = 'dsh-prism-update-banner';
+    banner.className = 'dsh-prism-update-banner';
+    banner.setAttribute('role', 'status');
+    const title = document.createElement('div');
+    title.className = 'dsh-prism-update-title';
+    title.textContent = L(`发现 Prism 新版本 v${latestVersion}`, `Prism update available: v${latestVersion}`);
+    const desc = document.createElement('div');
+    desc.className = 'dsh-prism-update-desc';
+    desc.textContent = L(`当前 v${currentVersion} · 点击即可自动更新`, `Current v${currentVersion} · Click to update in place`);
+    const actions = document.createElement('div');
+    actions.className = 'dsh-prism-update-actions';
+    const mkBtn = (label, cls, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dsh-prism-update-btn' + (cls ? ' ' + cls : '');
+      b.textContent = label;
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    const close = () => banner.remove();
+    const updateBtn = mkBtn(L('立即更新', 'Update now'), 'is-primary', async () => {
+      updateBtn.disabled = true;
+      laterBtn.disabled = true;
+      ignoreBtn.disabled = true;
+      desc.textContent = L('正在下载并更新插件，请稍候…', 'Downloading and installing update…');
+      try {
+        const res = await request(document, { action: 'applyUpdate', channel });
+        if (signal?.aborted || !banner.isConnected) return;
+        if (res.alreadyUpToDate) {
+          desc.textContent = L('当前已是最新版本。', 'Already up to date.');
+          laterBtn.textContent = L('关闭', 'Close');
+          laterBtn.disabled = false;
+        } else if (res.restartRequired === false) {
+          desc.textContent = L(`已更新至 v${res.updatedTo} 并生效。`, `Updated to v${res.updatedTo} and applied.`);
+          laterBtn.textContent = L('知道了', 'Done');
+          laterBtn.disabled = false;
+        } else {
+          desc.textContent = L(`已更新至 v${res.updatedTo}，重启客户端后生效。`, `Updated to v${res.updatedTo}. Restart client to apply.`);
+          laterBtn.textContent = L('知道了', 'Got it');
+          laterBtn.disabled = false;
+        }
+      } catch {
+        if (signal?.aborted || !banner.isConnected) return;
+        desc.textContent = L('更新失败，可在「系统 → 通用 → 版本与更新」重试。', 'Update failed. Retry in System → General → Version & updates.');
+        updateBtn.disabled = false;
+        laterBtn.disabled = false;
+        ignoreBtn.disabled = false;
+      }
+    });
+    const laterBtn = mkBtn(L('稍后', 'Later'), '', close);
+    const ignoreBtn = mkBtn(L('忽略此版本', 'Skip version'), 'is-quiet', () => {
+      close();
+      void save({ dismissedUpdateVersion: latestVersion }, { rerender: false, presentation: false });
+    });
+    actions.append(updateBtn, laterBtn, ignoreBtn);
+    banner.append(title, desc, actions);
+    document.body.append(banner);
+    signal?.addEventListener('abort', close, { once: true });
+  }
+
+  function startAutoUpdateCheck({ getConfig, save, version, signal }) {
+    if (signal?.aborted) return;
+    const timer = setTimeout(() => {
+      if (signal?.aborted) return;
+      const cfg = getConfig?.() || {};
+      if (cfg.autoCheckUpdates === false) return;
+      try {
+        const last = Number(window.localStorage?.getItem(AUTO_CHECK_KEY) || 0);
+        if (Number.isFinite(last) && Date.now() - last < AUTO_CHECK_INTERVAL_MS) return;
+        window.localStorage?.setItem(AUTO_CHECK_KEY, String(Date.now()));
+      } catch {}
+      const channel = cfg.updateChannel === 'beta' ? 'beta' : 'stable';
+      void request(document, { action: 'checkUpdate', channel }).then(res => {
+        if (signal?.aborted || !res?.hasUpdate || !res.latestVersion) return;
+        const latestCfg = getConfig?.() || {};
+        if (latestCfg.autoCheckUpdates === false) return;
+        if (latestCfg.dismissedUpdateVersion === res.latestVersion) return;
+        showUpdateBanner({
+          latestVersion: res.latestVersion,
+          currentVersion: res.currentVersion || version,
+          channel,
+          save,
+          signal,
+        });
+      }).catch(() => {});
+    }, 8000);
+    signal?.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  }
+
+  window.PrismDshSystem = Object.freeze({ render, getSearchItems, startAutoUpdateCheck });
 })();

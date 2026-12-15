@@ -56,8 +56,9 @@ const DEFAULTS = {
   wallpaperPresets: {}, wallpaperRecents: [], wallpaperFavorites: [], pollIntervalMs: 2500, zoom: 100, projectPartitionGroups: [],
   wallpaperBlur: 0, wallpaperDim: 20, wallpaperMotion: true, language: 'auto',
   batterySaver: 'on', prismDockPinned: false, features: { dockWidthPx: 420 },
-  hiddenDockTabs: '',
+  hiddenDockTabs: '', autoCheckUpdates: true, dismissedUpdateVersion: '',
 }
+const NON_VISUAL_KEYS = new Set(['effortEntries', 'autoCheckUpdates', 'dismissedUpdateVersion'])
 const FONTS = {
   'system-sans': 'system-ui, sans-serif', 'noto-sans': '"Noto Sans", system-ui, sans-serif',
   inter: 'Inter, system-ui, sans-serif', harmony: '"HarmonyOS Sans", system-ui, sans-serif',
@@ -67,7 +68,7 @@ const FONTS = {
 const TABS = { appearance: ['外观', 'Appearance'], wallpaper: ['壁纸', 'Wallpaper'],
   workspace: ['工作区', 'Workspace'], mascot: ['像素伙伴', 'Mascot'], ai: ['AI', 'AI'], system: ['系统', 'System'] }
 const MODULE_TABS = ['wallpaper', 'mascot', 'ai']
-const PRISM_VERSION = '1.1.0-dsh.1'
+const PRISM_VERSION = '1.1.0-dsh.2'
 const bool = value => typeof value === 'boolean'
 const setAttr = (node, key, value) => {
   const text = String(value)
@@ -92,6 +93,7 @@ function clean(raw = {}) {
   value.wallpaperBlur = limit(raw.wallpaperBlur, 0, 24, DEFAULTS.wallpaperBlur)
   value.features = { dockWidthPx: limit(raw.features?.dockWidthPx, 380, 560, 420) }
   value.customStyle = present(raw.customStyle, 12000)
+  value.dismissedUpdateVersion = present(raw.dismissedUpdateVersion, 60)
   value.pollIntervalMs = limit(raw.pollIntervalMs, 500, 60000, 2500)
   value.zoom = limit(raw.zoom, 80, 140, 100)
   for (const [key, choices] of [['telemetryMetrics', ['auto', 'five', 'week', 'speed', 'ttft', 'cache', 'tokens', 'context']],
@@ -162,11 +164,14 @@ function apply(ctx) {
   function usePreferences() {
     React.useSyncExternalStore(fn => { subscribers.add(fn); return () => subscribers.delete(fn) }, () => epoch)
   }
-  function applyDraft({ redraw = true } = {}) {
-    syncPresentation()
-    window.PrismDshWorkspace?.sync(draft)
-    window.PrismDshPartitions?.sync(draft)
-    window.PrismDshAI?.sync(moduleEnabled('ai') ? draft : window.PrismDshAI.clean({}))
+  let lastRippleSig = ''
+  function applyDraft({ redraw = true, presentation = true } = {}) {
+    if (presentation) {
+      syncPresentation()
+      window.PrismDshWorkspace?.sync(draft)
+      window.PrismDshPartitions?.sync(draft)
+      window.PrismDshAI?.sync(moduleEnabled('ai') ? draft : window.PrismDshAI.clean({}))
+    }
     window.__agPrismDockStore.syncFromShell({ config: draft, lang: resolvedLanguage() })
     if (redraw) { dock?.sync(draft); notify() }
   }
@@ -178,7 +183,8 @@ function apply(ctx) {
     draft = next
     saveState = 'saving'
     pending += 1
-    applyDraft({ redraw: options.rerender !== false })
+    const visualChange = options.presentation !== false && Object.keys(patch).some(key => !NON_VISUAL_KEYS.has(key))
+    applyDraft({ redraw: options.rerender !== false, presentation: visualChange })
     const persisted = { ...next }
     delete persisted.configVersion
     const done = writes.then(async () => {
@@ -313,7 +319,15 @@ function apply(ctx) {
     const custom = draft.customCss === 'on' ? draft.customStyle : ''
     if (localStyle.textContent !== custom) localStyle.textContent = custom
     setAttr(root, 'data-ag-prism-wallpaper', wallpaper === 'off' ? 'off' : 'on')
-    ripple?.refreshTheme()
+    const rippleSig = [
+      mode, palette, draft.lightPreset, draft.darkAura, draft.darkAuraStyle, draft.accentTone,
+      draft.ambientIntensity, draft.homeRipple, draft.convRipple, draft.homeGlow,
+      effectiveMotion(), draft.motionLevel, draft.performanceMode, wallpaper,
+    ].join('|')
+    if (rippleSig !== lastRippleSig) {
+      lastRippleSig = rippleSig
+      ripple?.refreshTheme()
+    }
     scheduleSurface()
   }
   function track(old, current, attr) {
@@ -472,6 +486,8 @@ function apply(ctx) {
   function renderWorkspace(host, ctx) {
     const x = schemaCtx(ctx)
     originalWorkspace.render(host, x)
+    // Antigravity-only Redux/RPC passive quota toggle does not apply to DSH (already 100% local read-only).
+    host.querySelector('[data-prism-control="telemetryPassiveQuotaOnly"]')?.remove()
     annotate(host, 'composerDrafts', translated(x, '草稿由 DSH 自己跨会话保存。',
       'DSH handles draft persistence itself.'), true)
     annotate(host, 'contextGuard', translated(x, '使用 DSH 原生上下文读数，超过阈值时提示运行 /compact。',
@@ -737,6 +753,12 @@ function apply(ctx) {
     return h('div', { ref: frame, 'data-prism-dsh-settings': '' })
   }
 
+  window.PrismDshSystem?.startAutoUpdateCheck?.({
+    getConfig: () => draft,
+    save,
+    version: PRISM_VERSION,
+    signal: events.signal,
+  })
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section', id: 'obsidian-prism', label: 'Obsidian Prism', order: 36,
   }, SettingsPage))
