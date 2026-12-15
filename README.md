@@ -13,7 +13,7 @@
 ## 这是怎么改过来的？（上游原理 vs 本项目适配）
 
 ### 1. 原项目 [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) 是怎么做的
-- 原版 Obsidian Prism 是为 **Google Antigravity** 打造的光学 UI 与工作台增强套件（本项目上游基线为原版 `v1.0.9`，对应提交 [`f7568cea`](https://github.com/RMvdesi/obsidian-prism/tree/f7568cea57672d0d51dcee96d4f2e52b4a87601e)）。
+- 原版 Obsidian Prism 是为 **Google Antigravity** 打造的光学 UI 与工作台增强套件（本项目上游基线已同步至原版 `v1.1.0-beta.4`，对应提交 [`7d228e9`](https://github.com/RMvdesi/obsidian-prism/tree/7d228e995aafcb8d2ff79f3cb28cead7ad9aee10)）。
 - 原版在 Antigravity 中采用 **CDP 通道注入 + 29 通道微内核 + 本地 sidecar 守护进程** 的架构，实现了四套明暗主题、右侧 Prism Dock、2D 周期表 / 3D 键盘模型选择器、512K 物理上下文试管、推理强度滑杆、双模式思考翻译、WebGL2 壁纸及像素伙伴等丰富能力。
 
 ### 2. 本项目针对 DeepSeek Harness 做了哪些改动（2026-12-11 – 2026-12-15）
@@ -28,7 +28,9 @@
   - **模型选择器联动**：单击输入框模型按钮展开 AGY 风格模型列表、长按呼出 3D 键盘或 2D 周期表，直接读写 DSH 当前提供方/模型、推理等级及智能体团队协作开关。
   - **物理上下文试管**：对接当前 DSH 会话的上下文窗口、速度、缓存与 `our-free-model` 订阅配额缓存。
   - **侧栏与 AI 能力接入**：在左侧栏挂载 **Prism Dock** 快捷入口（`⌥⇧P`）并同步至原生「设置 → Obsidian Prism」；思考翻译、提示词增强与追问建议接入当前 DSH 已配置的模型路由（`assets/vendor/ai/host.js`）。
-- **DSH `0.3.0` 兼容与开箱默认调优（2026-12-15）**
+- **同步上游 `v1.1.0-beta.4` 前端升级与插件内一键更新（2026-12-15，`v1.1.0-dsh.1`）**
+  - 移植上游 **Prism Dock v3**（Swiss 光学样式 `dock-swiss.css`、Specimen 预览与滑块 FLIP 飞跃动效 `dock-specimen.js`、面板折叠态记忆）、更新后的 `ripple-core`、`vial-core`、`periodic-2d-view`、`oled-cyber-screen`、`wallpaper-procedural` 及 11 国语言词库（新增繁体中文完整清洗、越南语 `vi`、巴西葡语 `pt-BR`）。
+  - 在「系统 → 通用 → 版本与更新」中内置检查更新与一键更新（直连本仓库 Release，无外部跳转链接）。
   - 更新 `package.json` 的 `engines.dsh` 与 `@deepseek-ai/schemastery` 范围，并为 `0.2.2` 旧版 `schemastery` 与 `settings` 做了向后兼容守卫，支持 **DeepSeek Harness `0.2.2-rc.1+`（含 `0.2.2-rc.5`）、`0.2.3-alpha.1+`（含 `0.2.3-alpha.4`）、`0.3.0-alpha.1+`（含 `0.3.0-rc.2`）及后续 `>=0.3.0`**。
   - 调整默认偏好配置，安装即启用暗色 Obsidian Prism + Vivid 氛围、柔和圆角、Aura 气泡、全对话波纹、高质量/原生帧率、长按 3D 键盘、物理上下文试管、四只像素伙伴（`quad-minis`）、配额速度卡与 90% 上下文守卫（所有项均可在 Prism Dock 中自由开关或还原）。
 
@@ -71,7 +73,7 @@ Prism 本身不上传会话或使用统计。AI 功能默认需在界面主动�
 
 衷心感谢以下开源项目与作者的卓越工作：
 
-- **核心上游项目**：**[RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism)** — Copyright (C) 2026 **RMvdesi**（`GPL-3.0-only`），本插件的全部核心视觉设计、光学动效、Prism Dock、WebGL2 壁纸、3D 键盘/周期表、上下文试管与像素伙伴均移植自该项目（基线 `v1.0.9` / `f7568cea`）。
+- **核心上游项目**：**[RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism)** — Copyright (C) 2026 **RMvdesi**（`GPL-3.0-only`），本插件的全部核心视觉设计、光学动效、Prism Dock v3、WebGL2 壁纸、3D 键盘/周期表、上下文试管与像素伙伴均移植自该项目（当前上游基线 `v1.1.0-beta.4` / `7d228e9`）。
 - **Obsidian Prism 上游吸收与致敬的 MIT 开源项目**（完整版权与许可文本见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)）：
   - [0DNANCY/agy-claude-style](https://github.com/0DNANCY/agy-claude-style)（MIT）
   - [ATtacK030130/antigrative-dashboard](https://github.com/ATtacK030130/antigrative-dashboard)（MIT）

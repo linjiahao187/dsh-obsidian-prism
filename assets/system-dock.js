@@ -2,6 +2,7 @@
  * Obsidian Prism — Copyright (C) 2026 RMvdesi
  * SPDX-License-Identifier: GPL-3.0-only
  * Adapted System controls for DeepSeek Harness.
+ * Modified 2026-12-15: add in-plugin update check & one-click update, remove external repo links from UI.
  */
 (() => {
   'use strict';
@@ -9,9 +10,8 @@
   const languages = [
     ['auto', 'Auto'], ['zh-CN', '简体中文'], ['zh-TW', '繁體中文'], ['en', 'English'],
     ['ja', '日本語'], ['ko', '한국어'], ['es', 'Español'], ['fr', 'Français'],
-    ['de', 'Deutsch'], ['tr', 'Türkçe'],
+    ['de', 'Deutsch'], ['tr', 'Türkçe'], ['vi', 'Tiếng Việt'], ['pt-BR', 'Português (Brasil)'],
   ];
-  const repository = 'https://github.com/RMvdesi/obsidian-prism';
   const format = 'obsidian-prism-dsh';
   const maxBackupBytes = 128 * 1024;
   const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -25,8 +25,7 @@
     ['config-reset', 'storage-snapshots', null, '恢复默认', 'Restore defaults'],
     ['engine-advanced', 'engine-advanced', null, '高级设置', 'Advanced settings'],
     ['network-proxy', 'network-proxy', null, '网络代理', 'Network proxy'],
-    ['about-version', 'about-version', null, '版本', 'Version'],
-    ['acknowledgements', 'acknowledgements', null, '致谢', 'Acknowledgements'],
+    ['about-version', 'about-version', null, '版本与更新', 'Version & updates'],
   ];
   let settingsSubtab = 'modules';
   let settingsFeedback;
@@ -351,18 +350,76 @@
         ]),
         card('host-integration', l('宿主专用选项', 'Host-specific controls'), [
           muted(l(
-            '界面本地化补丁、会话归档、存储守卫、语言服务器内存上限、引擎轮询和自动更新适用于 Antigravity。Harness 版由宿主管理这些能力。',
-            'Host localization patches, session archiving, storage guard, language server memory limits, engine polling and auto-updates are Antigravity controls. Harness manages its own runtime.',
+            '界面本地化补丁、会话归档、存储守卫、语言服务器内存上限和引擎轮询适用于 Antigravity。Harness 版由宿主管理这些能力。',
+            'Host localization patches, session archiving, storage guard, language server memory limits and engine polling are Antigravity controls. Harness manages its own runtime.',
           )),
         ]),
       ];
-      const about = card('about-version', l('关于', 'About'), [
-        statusRow(l('插件版本', 'Plugin version'), text('span', 'dock-badge', version)),
-        mk('a', { class: 'dock-link', href: repository, target: '_blank', rel: 'noopener noreferrer', text: 'Obsidian Prism · RMvdesi' }),
-        div('dock-ack-box', [text('span', 'dock-section-sub', l('致谢', 'Acknowledgements')),
-          muted('Obsidian Prism (GPL-3.0-only) · RMvdesi/prism-periodic-console (GPL-3.0)')],
-        { 'data-dock-section': 'acknowledgements', 'data-field-id': 'acknowledgements' }),
-        muted(l('在 Harness 的插件管理页面更新或卸载 Prism。', 'Use the Harness plugin manager to update or uninstall Prism.')),
+      const updateStatus = text('span', 'dock-muted', l('点击「检查更新」获取最新版本', 'Click Check for updates to look for newer releases'));
+      const checkBtn = button(l('检查更新', 'Check for updates'), 'check-update', () => void runCheckUpdate());
+      const applyBtn = button(l('立即更新', 'Update now'), 'apply-update', () => void runApplyUpdate(), 'dock-btn-primary', { disabled: true });
+      applyBtn.disabled = true;
+
+      async function runCheckUpdate(silent = false) {
+        if (checkBtn.disabled) return;
+        checkBtn.disabled = true;
+        if (!silent) updateStatus.textContent = l('正在检查更新…', 'Checking for updates…');
+        try {
+          const res = await request(doc, { action: 'checkUpdate', channel: current().updateChannel });
+          if (!alive()) return;
+          if (res.hasUpdate) {
+            applyBtn.disabled = false;
+            applyBtn.removeAttribute?.('disabled');
+            updateStatus.textContent = l(`发现新版本 v${res.latestVersion}`, `Update available: v${res.latestVersion}`);
+          } else {
+            applyBtn.disabled = true;
+            applyBtn.setAttribute?.('disabled', '');
+            updateStatus.textContent = l(`已是最新版本 (v${res.currentVersion || version})`, `Up to date (v${res.currentVersion || version})`);
+          }
+        } catch (error) {
+          if (!alive()) return;
+          if (!silent) {
+            updateStatus.textContent = l('检查更新失败，请检查网络连接。', 'Update check failed. Check your network connection.');
+            onError(l('无法检查更新。', 'Could not check for updates.'), error);
+          }
+        } finally {
+          if (alive()) checkBtn.disabled = false;
+        }
+      }
+
+      async function runApplyUpdate() {
+        if (applyBtn.disabled) return;
+        applyBtn.disabled = true;
+        checkBtn.disabled = true;
+        updateStatus.textContent = l('正在下载并更新插件，请稍候…', 'Downloading and installing update…');
+        try {
+          const res = await request(doc, { action: 'applyUpdate', channel: current().updateChannel });
+          if (!alive()) return;
+          if (res.alreadyUpToDate) {
+            updateStatus.textContent = l(`已是最新版本 (v${res.currentVersion || version})`, `Up to date (v${res.currentVersion || version})`);
+            report(l('当前已是最新版本。', 'Already up to date.'));
+          } else if (res.restartRequired === false) {
+            updateStatus.textContent = l(`已更新至 v${res.updatedTo} 并立即生效`, `Updated to v${res.updatedTo} and applied`);
+            report(l(`插件已更新至 v${res.updatedTo}。`, `Plugin updated to v${res.updatedTo}.`));
+          } else {
+            updateStatus.textContent = l(`已更新至 v${res.updatedTo}，重启客户端后生效`, `Updated to v${res.updatedTo}. Restart to apply.`);
+            report(l(`已更新至 v${res.updatedTo}，重启 DeepSeek Harness 后生效。`, `Updated to v${res.updatedTo}. Restart DeepSeek Harness to apply.`));
+          }
+        } catch (error) {
+          if (!alive()) return;
+          applyBtn.disabled = false;
+          applyBtn.removeAttribute?.('disabled');
+          updateStatus.textContent = l('更新失败，请稍后重试。', 'Update failed. Please try again later.');
+          onError(l('插件更新失败。', 'Could not update the plugin.'), error);
+        } finally {
+          if (alive()) checkBtn.disabled = false;
+        }
+      }
+
+      const about = card('about-version', l('版本与更新', 'Version & updates'), [
+        statusRow(l('当前版本', 'Current version'), text('span', 'dock-badge', 'v' + String(version).replace(/^v/i, ''))),
+        div('dock-row', [updateStatus, div('dock-btn-row', [checkBtn, applyBtn])]),
+        muted(l('Obsidian Prism 适配版 · GPL-3.0-only（基于 RMvdesi/obsidian-prism）', 'Obsidian Prism Port · GPL-3.0-only (based on RMvdesi/obsidian-prism)')),
       ]);
       const form = div('prism-system-general', [
         card('host-appearance-shortcut', l('宿主设置', 'Harness settings'), [

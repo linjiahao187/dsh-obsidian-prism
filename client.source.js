@@ -30,7 +30,7 @@ const MODES = {
   projectPartitions: ['on', 'off'], omniModule: ['on', 'off'], linkTarget: ['builtin', 'external'],
   sidebarStudio: ['on', 'off'], sidePanelVerticalTabs: ['on', 'off'],
   hostLocalization: ['auto', 'on', 'off'], hostPerf: ['on', 'off'], updateChannel: ['stable', 'beta'],
-  language: ['auto', 'en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'es', 'fr', 'de', 'tr'],
+  language: ['auto', 'en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR'],
 }
 const DEFAULTS = {
   configVersion: 1, themeOverride: 'dark', palette: 'obsidian', lightPreset: 'alabaster',
@@ -67,7 +67,7 @@ const FONTS = {
 const TABS = { appearance: ['外观', 'Appearance'], wallpaper: ['壁纸', 'Wallpaper'],
   workspace: ['工作区', 'Workspace'], mascot: ['像素伙伴', 'Mascot'], ai: ['AI', 'AI'], system: ['系统', 'System'] }
 const MODULE_TABS = ['wallpaper', 'mascot', 'ai']
-const PRISM_VERSION = '1.0.9-dsh.12'
+const PRISM_VERSION = '1.1.0-dsh.1'
 const bool = value => typeof value === 'boolean'
 const setAttr = (node, key, value) => {
   const text = String(value)

@@ -30,7 +30,7 @@ export function apply(ctx) {
   ctx.inject(['configEditor', 'connection'], scoped => {
     const directory = join(dirname(scoped.configEditor.documentPath), 'obsidian-prism');
     const store = createWallpaperStore(directory);
-    const system = createSystemStore(directory, scoped.configEditor.documentPath);
+    const system = createSystemStore(directory, scoped.configEditor.documentPath, () => ctx.get?.('pluginManager'));
     const register = (name, methods, fetch, requestBody = 'buffered') => {
       scoped.effect(() => scoped.connection.fetch.register({
         path: `${prefix}/${name}`, methods, requestBody, fetch,

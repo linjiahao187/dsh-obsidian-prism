@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 const read = file => readFile(new URL(file, import.meta.url), 'utf8')
 const vendor = name => `assets/vendor/dock/${name}`
 const join = async (files, separator = '\n;\n') => (await Promise.all(files.map(read))).join(separator)
-const dock = await join([...['dock-tokens.css', 'dock-layout.css', 'dock-components.css'].map(vendor),
+const dock = await join([...['dock-tokens.css', 'dock-layout.css', 'dock-components.css', 'dock-swiss.css'].map(vendor),
   'assets/ai-dock.css', 'assets/wallpaper-dock.css', 'assets/mascot-dock.css', 'assets/system-dock.css',
   'assets/workspace-effects.css', 'assets/workspace-partitions.css', 'assets/chat-mode.css'], '\n')
 const modelFonts = await Promise.all(['googlesansflex', 'googlesanscode'].map(async face => {
@@ -19,8 +19,10 @@ const surface = modelFonts.join('\n') + '\n' + await join(['assets/palettes.css'
   'assets/vendor/models/effort-renderer.css', 'assets/model-menu.css'], '\n')
 const sources = await join([
   ...['dock-i18n-cjk.js', 'dock-i18n-latin.js', 'dock-i18n-v2-cjk.js', 'dock-i18n-v2-latin.js',
-    'dock-bridges.js', 'dock-ui-kit.js', 'dock-store.js', 'dock-host-trigger.js', 'dock-tab-appearance.js',
-    'dock-tab-workspace.js', 'dock-tab-system-modules.js', 'dock-tab-system-about.js', 'dock-tab-system.js'].map(vendor),
+    'dock-i18n-v2-vi.js', 'dock-i18n-v2-pt-br.js', 'dock-i18n-v3-cjk.js', 'dock-i18n-v3-latin.js',
+    'dock-bridges.js', 'dock-ui-kit.js', 'dock-specimen.js', 'dock-store.js', 'dock-host-trigger.js',
+    'dock-tab-appearance.js', 'dock-tab-workspace.js', 'dock-tab-system-modules.js',
+    'dock-tab-system-about.js', 'dock-tab-system.js'].map(vendor),
   'assets/vendor/ripple/ripple-core.js', 'assets/vendor/ripple/home-ripple-host.js',
   'assets/vendor/wallpaper/master-shaders.js', 'assets/vendor/wallpaper/wallpaper-procedural.js',
   'assets/vendor/wallpaper/webgl-stage.js',
