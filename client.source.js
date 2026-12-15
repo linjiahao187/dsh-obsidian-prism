@@ -28,7 +28,7 @@ const MODES = {
   composerDrafts: ['on', 'off'], placeholderStyle: ['studio', 'host'], scrollBottomMotion: ['smooth', 'instant'],
   inlineDiff: ['on', 'off'], strictInputFocus: ['on', 'off'], sidebarNavFold: ['on', 'off'],
   projectPartitions: ['on', 'off'], omniModule: ['on', 'off'], linkTarget: ['builtin', 'external'],
-  sidePanelVerticalTabs: ['on', 'off'],
+  sidePanelVerticalTabs: ['on', 'off'], codexFlow: ['on', 'off'], nativeSkin: ['on', 'off'],
   hostLocalization: ['auto', 'on', 'off'], hostPerf: ['on', 'off'], updateChannel: ['stable', 'beta'],
   language: ['auto', 'en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR'],
 }
@@ -50,6 +50,7 @@ const DEFAULTS = {
   composerDrafts: 'off', placeholderStyle: 'studio', scrollBottomMotion: 'smooth',
   contextMenu: true, inlineDiff: 'on', strictInputFocus: 'on', sidebarRestyle: true, sidebarNavFold: 'off',
   projectPartitions: 'off', omniModule: 'on', linkTarget: 'builtin', sidePanelVerticalTabs: 'off',
+  codexFlow: 'on', nativeSkin: 'on',
   hostLocalization: 'auto', hostPerf: 'on', updateChannel: 'stable',
   wallpaperLast: 'obsidian-caustics', wallpaperItem: '', wallpaperMood: 'auto', wallpaperStage: 'melt', wallpaperFit: 'cover',
   wallpaperAdaptiveTint: true, wallpaperBottomAura: true, wallpaperPauseOnBlur: true,
@@ -68,7 +69,7 @@ const FONTS = {
 const TABS = { appearance: ['外观', 'Appearance'], wallpaper: ['壁纸', 'Wallpaper'],
   workspace: ['工作区', 'Workspace'], mascot: ['像素伙伴', 'Mascot'], ai: ['AI', 'AI'], system: ['系统', 'System'] }
 const MODULE_TABS = ['wallpaper', 'mascot', 'ai']
-const PRISM_VERSION = '1.1.0-dsh.5'
+const PRISM_VERSION = '1.2.0-dsh.1'
 const bool = value => typeof value === 'boolean'
 const setAttr = (node, key, value) => {
   const text = String(value)
@@ -292,6 +293,8 @@ function apply(ctx) {
     rootData('data-prism-host-perf', draft.hostPerf)
     bg('data-prism-code-fold', draft.foldCode ? 'on' : 'off')
     bg('data-prism-turn-outline', draft.turnOutline ? 'on' : 'off')
+    bg('data-prism-codex-flow', draft.codexFlow)
+    bg('data-prism-native-skin', draft.nativeSkin)
     rootData('data-dsh-prism', '')
     rootData('data-prism-scheme', mode)
     rootData('data-ag-cs-theme', mode)
@@ -496,6 +499,25 @@ function apply(ctx) {
       'Uses the native context reading and offers a /compact reminder at the threshold.'))
     window.PrismDshPartitions?.render(host, { ctx: x, config: draft, update: save,
       workspaces: nativeWorkspaces()?.list, openHostSettings })
+    const interactCard = host.querySelector('[data-dock-section="interact"]')
+    if (interactCard) {
+      const k = x.uiKit || window.__agPrismDockUiKit
+      const onOffToggle = (key, zh, en, descZh, descEn) => k.toggleRow(x, {
+        rowClass: 'prism-row', labelWrapClass: 'prism-row-meta', labelLineClass: 'prism-row-title-line',
+        labelClass: 'prism-row-title', ctrlClass: 'prism-row-ctrl',
+        key, prismKey: key, fieldId: key, title: translated(x, zh, en), desc: translated(x, descZh, descEn),
+        checked: draft[key] !== 'off', defaultValue: 'on', value: draft[key],
+        onChange: on => void save({ [key]: on ? 'on' : 'off' }),
+      })
+      interactCard.append(
+        onOffToggle('codexFlow', '步骤降噪与毛玻璃高清灯箱', 'Step folding & HD glass lightbox',
+          '为多步工具调用提供一键收起，点击对话图片可缩放、翻页与双图对照。',
+          'Offers one-click step folding for busy turns and a frosted-glass HD lightbox with zoom and side-by-side compare.'),
+        onOffToggle('nativeSkin', '原生审批卡与设置页克制换肤', 'Restrained native approval & settings skin',
+          '为 DSH 原生权限审批卡、设置弹窗与菜单增加轻度棱镜光学质感；选择宿主配色时自动礼让。',
+          'Adds subtle optical styling to native DSH approval cards, dialogs, and menus; automatically yields to Host palette.'),
+      )
+    }
     const stats = host.querySelector('[data-dock-section="telemetry"]')
     if (stats) {
       const { segment } = settings(ctx)
@@ -560,9 +582,17 @@ function apply(ctx) {
       const items = mod?.getSearchItems ? mod.getSearchItems(schemaCtx(native)) : searchItems(render, key, native)
       if (key !== 'workspace') return items
       const filtered = items.filter(item => item?.key !== 'telemetryPassiveQuotaOnly' && item?.key !== 'sidebarStudio')
-      const title = translated(schemaCtx(native), '上下文试管', 'Context vial')
-      return [...filtered, { id: 'workspace:contextVialMode', key: 'contextVialMode', fieldId: 'contextVialMode',
-        tab: key, subTab: 'telemetry', sectionId: 'telemetry', title, label: title }]
+      const wx = schemaCtx(native)
+      const title = translated(wx, '上下文试管', 'Context vial')
+      const cfTitle = translated(wx, '步骤降噪与毛玻璃高清灯箱', 'Step folding & HD glass lightbox')
+      const nsTitle = translated(wx, '原生审批卡与设置页克制换肤', 'Restrained native approval & settings skin')
+      return [...filtered,
+        { id: 'workspace:contextVialMode', key: 'contextVialMode', fieldId: 'contextVialMode',
+          tab: key, subTab: 'telemetry', sectionId: 'telemetry', title, label: title },
+        { id: 'workspace:codexFlow', key: 'codexFlow', fieldId: 'codexFlow',
+          tab: key, subTab: 'models', sectionId: 'interact', title: cfTitle, label: cfTitle, keywords: 'codexFlow lightbox 灯箱 步骤折叠' },
+        { id: 'workspace:nativeSkin', key: 'nativeSkin', fieldId: 'nativeSkin',
+          tab: key, subTab: 'models', sectionId: 'interact', title: nsTitle, label: nsTitle, keywords: 'nativeSkin 审批卡 设置换肤' }]
     } }
   }
   window.__agPrismDockCssText = dockCss + `
@@ -788,6 +818,8 @@ function apply(ctx) {
     window[Symbol.for('obsidian-prism-dsh.visual-accents')]?.dispose?.()
     window[Symbol.for('obsidian-prism-dsh.mascot')]?.dispose?.()
     window[Symbol.for('obsidian-prism-dsh.conversation')]?.dispose?.()
+    window[Symbol.for('obsidian-prism-dsh.codex-flow')]?.dispose?.()
+    window[Symbol.for('obsidian-prism-dsh.home-studio')]?.dispose?.()
     for (const name of bgAttributes) body.removeAttribute(name)
     for (const name of rootAttributes) root.removeAttribute(name)
     root.removeAttribute('data-ag-prism-wallpaper')

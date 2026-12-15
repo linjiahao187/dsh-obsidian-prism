@@ -103,9 +103,9 @@ html[data-prism-scheme="light"] .prism-model-popover {
 .prism-model-list button[aria-disabled=true] {cursor:progress;}
 .prism-model-mark, .prism-model-meter { display:block; width:14px; height:14px; flex:none; }
 .prism-model-name, .prism-model-tag, .prism-model-provider>* {
-  white-space:nowrap; text-overflow:ellipsis; overflow:hidden; min-width:0;
+  white-space:nowrap; text-overflow:ellipsis; overflow:clip visible; line-height:1.35; text-box:normal; min-width:0;
 }
-.prism-model-tier { font-weight:700; max-width:42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.prism-model-tier { font-weight:700; max-width:42%; overflow:clip visible; line-height:1.35; text-box:normal; text-overflow:ellipsis; white-space:nowrap; }
 .prism-model-info {
   width:10px; height:10px; border-radius:50%; font:600 7px/9px system-ui;
   color:var(--m-dim); border:1px solid currentColor; text-align:center; flex:none;

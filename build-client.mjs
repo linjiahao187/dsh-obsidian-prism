@@ -14,7 +14,8 @@ const modelFonts = await Promise.all(['googlesansflex', 'googlesanscode'].map(as
 }))
 const surface = modelFonts.join('\n') + '\n' + await join(['assets/palettes.css', 'assets/harness.css', 'assets/composer.css',
   'assets/visual-accents.css', 'assets/wallpaper.css', 'assets/mascot.css', 'assets/models.css',
-  'assets/conversation.css', 'assets/ai-dock.css', 'assets/workspace-effects.css', 'assets/model-effort.css',
+  'assets/conversation.css', 'assets/codex-flow.css', 'assets/home-studio.css', 'assets/native-skin.css',
+  'assets/ai-dock.css', 'assets/workspace-effects.css', 'assets/model-effort.css',
   'assets/workspace-partitions.css', 'assets/vial.css', 'assets/vendor/models/model-marks.css',
   'assets/vendor/models/effort-renderer.css', 'assets/model-menu.css'], '\n')
 const sources = await join([
@@ -36,7 +37,7 @@ const sources = await join([
 const effects = await join(['assets/composer.js', 'assets/visual-accents.js', 'assets/wallpaper.js',
   'assets/mascot.js', 'assets/model-keyboard.js', 'assets/vendor/models/hold-ring.js',
   'assets/vendor/models/effort-renderer.js', 'assets/model-team.js', 'assets/model-menu.js', 'assets/models.js', 'assets/model-effort.js',
-  'assets/conversation.js', 'assets/workspace-effects.js', 'assets/vendor/vial/capsule-skin.js',
+  'assets/conversation.js', 'assets/codex-flow.js', 'assets/home-studio.js', 'assets/workspace-effects.js', 'assets/vendor/vial/capsule-skin.js',
   'assets/vendor/vial/vial-core.js', 'assets/workspace-stats.js'])
 const shell = await read(vendor('dock-shell.js'))
 const adapter = await read('client.source.js')

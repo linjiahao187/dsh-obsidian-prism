@@ -26,7 +26,7 @@
     wallpaperOpacity: defaults.wallpaperOpacity, wallpaperBlur: defaults.wallpaperBlur,
     wallpaperFit: defaults.wallpaperFit, wallpaperBottomAura: defaults.wallpaperBottomAura,
   };
-  const ui = { tab: 'gallery', filter: 'all', query: '', items: [], loaded: false, message: '', undo: null };
+  const ui = { tab: 'gallery', filter: 'all', query: '', items: [], loaded: false, message: '', undo: null, showSlotPreview: false };
   const worldIds = new Set(worlds.map(([id]) => id));
   const localPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
   const statusViews = new Map();
@@ -233,17 +233,74 @@
       return holder;
     }
 
+    function allSelectableItems() {
+      return [...worlds.map(builtin), ...ui.items.map(media)];
+    }
+
+    async function cycleWallpaper(delta) {
+      const list = allSelectableItems();
+      if (!list.length) return;
+      const cur = selected();
+      const idx = Math.max(0, list.findIndex(item => item.id === cur));
+      const next = list[(idx + delta + list.length) % list.length];
+      await choose(next);
+    }
+
     function drawPreview() {
       const item = findSelected();
       const enabled = state.wallpaper !== 'off';
       const masterSwitch = panel.querySelector('[data-testid="prism-wp-master-enabled"]');
       masterSwitch?.setAttribute('aria-checked', String(enabled));
       masterSwitch?.classList.toggle('is-on', enabled);
-      preview.replaceChildren(picture(item, true), mk('div', { class: 'wp-strip-titles' }, [
-        mk('span', { class: 'wp-strip-name', text: item.title, title: item.title }),
-        mk('span', { class: 'ctrl-desc', text: enabled
-          ? label(null, '正在使用', 'In use') : label(null, '已暂停', 'Paused') }),
-      ]));
+
+      const prevBtn = button('‹', () => void cycleWallpaper(-1), {
+        class: 'dsh-wp-ctl-btn', title: translate('切换上一张壁纸', 'Previous wallpaper'),
+        attrs: { 'aria-label': translate('切换上一张壁纸', 'Previous wallpaper'), 'data-dock-action': 'wp-prev' },
+      });
+      const nextBtn = button('›', () => void cycleWallpaper(1), {
+        class: 'dsh-wp-ctl-btn', title: translate('切换下一张壁纸', 'Next wallpaper'),
+        attrs: { 'aria-label': translate('切换下一张壁纸', 'Next wallpaper'), 'data-dock-action': 'wp-next' },
+      });
+      const motionBtn = button(state.wallpaperMotion ? '⏸' : '▶', () => void commit({ wallpaperMotion: !state.wallpaperMotion }), {
+        class: 'dsh-wp-ctl-btn' + (state.wallpaperMotion ? ' is-active' : ''),
+        title: state.wallpaperMotion ? translate('暂停壁纸动效', 'Pause wallpaper motion') : translate('恢复壁纸动效', 'Play wallpaper motion'),
+        attrs: { 'aria-pressed': String(state.wallpaperMotion), 'data-dock-action': 'wp-motion-toggle' },
+      });
+      const blurOn = state.wallpaperBlur > 0;
+      const blurBtn = button(blurOn ? `${state.wallpaperBlur}px` : translate('柔焦', 'Blur'), () => {
+        const nextBlur = blurOn ? 0 : 8;
+        const id = selected();
+        const wallpaperPresets = { ...state.wallpaperPresets, [id]: { ...(state.wallpaperPresets[id] || mediaDefaults), wallpaperBlur: nextBlur } };
+        void commit({ wallpaperBlur: nextBlur, wallpaperPresets });
+      }, {
+        class: 'dsh-wp-ctl-btn' + (blurOn ? ' is-active' : ''),
+        title: translate('一键切换模糊柔焦 (0px / 8px)', 'Quick toggle blur (0px / 8px)'),
+        attrs: { 'aria-pressed': String(blurOn), 'data-dock-action': 'wp-blur-toggle' },
+      });
+      const slotBtn = button(translate('深浅预览', 'Slots'), () => {
+        ui.showSlotPreview = !ui.showSlotPreview;
+        drawSubtab();
+      }, {
+        class: 'dsh-wp-ctl-btn' + (ui.showSlotPreview || !enabled ? ' is-active' : ''),
+        title: translate('预览深色与浅色主题下的壁纸效果', 'Preview dark and light theme slots'),
+        attrs: { 'aria-pressed': String(ui.showSlotPreview || !enabled), 'data-dock-action': 'wp-slot-preview' },
+      });
+
+      const toolbar = mk('div', { class: 'dsh-wp-toolbar', attrs: { 'data-testid': 'prism-wp-playback-bar' } }, [
+        prevBtn, nextBtn, motionBtn, blurBtn, slotBtn,
+      ]);
+
+      preview.replaceChildren(
+        mk('div', { class: 'dsh-wp-strip-main' }, [
+          picture(item, true),
+          mk('div', { class: 'wp-strip-titles' }, [
+            mk('span', { class: 'wp-strip-name', text: item.title, title: item.title }),
+            mk('span', { class: 'ctrl-desc', text: enabled
+              ? label(null, '正在使用', 'In use') : label(null, '未开启 · 可先预览', 'Off · Preview ready') }),
+          ]),
+        ]),
+        toolbar,
+      );
     }
 
     async function choose(item) {
@@ -385,11 +442,54 @@
       content.append(librarySection(label('wpSubScene', '场景', 'Scene'), nodes, 'wp-scene', 'wp.scene'));
     }
 
+    function slotPreviewCard() {
+      const item = findSelected();
+      const enabled = state.wallpaper !== 'off';
+      const makeSlot = (scheme, tagText) => {
+        const box = mk('div', { class: `dsh-wp-slot is-${scheme}`, attrs: { 'data-wp-slot-preview': scheme } }, [
+          picture(item),
+          mk('div', { class: 'dsh-wp-slot-veil' }),
+          mk('div', { class: 'dsh-wp-slot-mock' }, [
+            mk('span', { class: 'dsh-wp-slot-badge', text: tagText }),
+            mk('span', { class: 'dsh-wp-slot-line is-w1' }),
+            mk('span', { class: 'dsh-wp-slot-line is-w2' }),
+          ]),
+        ]);
+        return box;
+      };
+      const actions = mk('div', { class: 'dsh-wp-guide-actions' }, [
+        !enabled ? button(translate(`立即启用「${item.title}」`, `Enable "${item.title}"`), () => void toggleEnabled(true), {
+          class: 'btn-primary', attrs: { 'data-dock-action': 'wp-guide-enable' },
+        }) : null,
+        button(translate('深海微光', 'Obsidian Caustics'), () => void choose(builtin(worlds[0])), { class: 'btn-subtle' }),
+        button(translate('晴日百叶', 'Daylight Blinds'), () => void choose(builtin(worlds[1])), { class: 'btn-subtle' }),
+      ]);
+      return mk('section', { class: 'dock-group dsh-wp-guide', attrs: { 'data-testid': 'prism-wp-guide-card' } }, [
+        mk('div', { class: 'dsh-wp-guide-head' }, [
+          mk('strong', { class: 'dsh-wp-guide-title', text: enabled
+            ? translate('深 / 浅主题实时槽位预览', 'Dark / Light slot preview')
+            : translate('壁纸工坊快速引导 · 开启前可先预览', 'Wallpaper Studio Guide · Preview before enabling') }),
+          mk('span', { class: 'ctrl-desc', text: item.title }),
+        ]),
+        mk('div', { class: 'dsh-wp-slots' }, [
+          makeSlot('dark', translate('深色槽位', 'Dark slot')),
+          makeSlot('light', translate('浅色槽位', 'Light slot')),
+        ]),
+        actions,
+      ]);
+    }
+
     function gallery() {
       const grid = mk('div', { class: 'wp-gallery-host' });
       const searchLabel = label('wpSearchPh', '搜索壁纸标题或 ID…', 'Search wallpaper title or ID…');
       const search = mk('input', { class: 'prism-input wp-gallery-search-input', type: 'search',
         props: { value: ui.query, placeholder: searchLabel }, attrs: { 'aria-label': searchLabel } });
+      search.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && (ui.query || ui.filter !== 'all')) {
+          event.stopPropagation();
+          clearFilter();
+        }
+      });
       const sourceFilters = [
         ['all', label('wpFilterAll', '全部', 'All')], ['builtin', label('wpFilterBuiltin', '内置', 'Built-in')],
         ['local', label('wpFilterLocal', '本地', 'Local')], ['steam', label('wpFilterSteam', 'Steam 媒体', 'Steam Media')],
@@ -412,15 +512,24 @@
         return mk('div', { class: 'wp-gallery-grid' }, items.map(item => card(item, mode)));
       }
       function drawGalleryContents() {
+        const builtinItems = worlds.map(builtin);
+        const localItems = ui.items.map(media);
+        const counts = {
+          all: builtinItems.length + localItems.length,
+          builtin: builtinItems.length,
+          local: localItems.length,
+          steam: localItems.filter(i => i.steam).length,
+          favorites: [...builtinItems, ...localItems].filter(i => state.wallpaperFavorites.includes(i.id)).length,
+        };
         filterButtons.forEach((control, index) => {
-          const chosen = sourceFilters[index][0] === ui.filter;
+          const [id, baseName] = sourceFilters[index];
+          const chosen = id === ui.filter;
+          control.textContent = counts[id] > 0 ? `${baseName} ${counts[id]}` : baseName;
           control.setAttribute('aria-pressed', String(chosen));
           control.classList.toggle('is-active', chosen);
         });
         const query = ui.query.trim().toLowerCase();
         clear.hidden = !query && ui.filter === 'all';
-        const builtinItems = worlds.map(builtin);
-        const localItems = ui.items.map(media);
         const matches = item => (!query || `${item.title} ${item.id}`.toLowerCase().includes(query)) &&
           (ui.filter === 'all' || (ui.filter === 'local' && item.kind === 'local') ||
             (ui.filter === 'steam' && item.steam) || ui.filter === 'builtin' && item.kind === 'builtin' ||
@@ -454,6 +563,7 @@
         grid.replaceChildren(...nodes);
       }
       drawGalleryContents();
+      if (state.wallpaper === 'off' || ui.showSlotPreview) content.append(slotPreviewCard());
       content.append(bar, grid);
     }
 

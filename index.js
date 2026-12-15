@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import Schema from '@deepseek-ai/schemastery';
 import { createWallpaperStore } from './wallpaper-store.js';
 import { createSystemStore } from './system-store.js';
+import { createUsageStore } from './usage-store.js';
 import { installAiRoutes } from './assets/vendor/ai/host.js';
 
 export const name = 'obsidian-prism';
@@ -29,6 +30,7 @@ export function apply(ctx) {
     const directory = join(dirname(scoped.configEditor.documentPath), 'obsidian-prism');
     const store = createWallpaperStore(directory);
     const system = createSystemStore(directory, scoped.configEditor.documentPath, () => ctx.get?.('pluginManager'));
+    const usage = createUsageStore(scoped.configEditor.documentPath);
     const register = (name, methods, fetch, requestBody = 'buffered') => {
       scoped.effect(() => scoped.connection.fetch.register({
         path: `${prefix}/${name}`, methods, requestBody, fetch,
@@ -48,6 +50,7 @@ export function apply(ctx) {
       asset('keyboard/' + file, new URL('./assets/vendor/models/keyboard/' + file, import.meta.url), 'application/javascript; charset=utf-8');
     }
     register('system', ['GET', 'POST'], system.action);
+    register('usage', ['GET'], usage.action);
     register('wallpaper/meta', ['GET'], store.meta);
     register('wallpaper/file', ['GET', 'HEAD', 'POST'], store.file, 'streaming');
     register('wallpaper/clear', ['POST'], store.clear);

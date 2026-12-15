@@ -1,0 +1,65 @@
+/*
+ * Obsidian Prism — DeepSeek Harness Restrained Native Surface Skin (Ch29 nativeSkin)
+ * Applies subtle optical cohesion to DSH's native approval cards, settings dialogs,
+ * modals, and dropdown menus. Automatically yields when palette="host" or nativeSkin="off".
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+/* ── 1. Native Approval Card (dsh-client-ui-approval) ─────────────────────── */
+html[data-dsh-prism] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) div:has(> [data-approval-scroll]) {
+  border-radius: calc(var(--prism-corner-radius, 13px) + 3px) !important;
+  border-color: color-mix(in srgb, var(--prism-accent, #669df6) 28%, var(--dsw-alias-state-warn-secondary, rgba(230, 166, 79, 0.42))) !important;
+  background: color-mix(in srgb, var(--prism-popover, #151720) 88%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(132%);
+  -webkit-backdrop-filter: blur(22px) saturate(132%);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-dsh-prism][data-prism-scheme="light"] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) div:has(> [data-approval-scroll]) {
+  background: rgba(252, 253, 255, 0.92) !important;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html[data-dsh-prism] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [data-approval-scroll] pre,
+html[data-dsh-prism] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [data-approval-scroll] code {
+  border-radius: calc(var(--prism-corner-radius, 13px) * 0.62);
+}
+
+/* ── 2. Native Settings Dialogs & Modals (dsh-client-ui-primitives Modal) ─── */
+html[data-dsh-prism] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="dialog"][aria-modal="true"]:not(#prism-dsh-lightbox):not(.prism-dsh-models):not(.prism-model-popover),
+html[data-dsh-prism] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="alertdialog"] {
+  border-radius: calc(var(--prism-corner-radius, 13px) + 3px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+}
+
+html[data-dsh-prism][data-prism-scheme="light"] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="dialog"][aria-modal="true"]:not(#prism-dsh-lightbox):not(.prism-dsh-models):not(.prism-model-popover),
+html[data-dsh-prism][data-prism-scheme="light"] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="alertdialog"] {
+  border-color: rgba(15, 23, 42, 0.11) !important;
+  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Restrained active highlight & focus cohesion inside native settings dialogs */
+html[data-dsh-prism] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="dialog"][aria-modal="true"] [role="tab"][aria-selected="true"],
+html[data-dsh-prism] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="dialog"][aria-modal="true"] nav button[aria-current="page"] {
+  background: color-mix(in srgb, var(--prism-accent, #669df6) 14%, transparent) !important;
+  border-color: color-mix(in srgb, var(--prism-accent, #669df6) 28%, transparent) !important;
+}
+
+/* ── 3. Native Popover Menus & Select Lists ───────────────────────────────── */
+html[data-dsh-prism] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="menu"]:not(.prism-model-list),
+html[data-dsh-prism] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="listbox"] {
+  border-radius: calc(var(--prism-corner-radius, 13px) * 0.85);
+  border-color: rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+}
+
+html[data-dsh-prism][data-prism-scheme="light"] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="menu"]:not(.prism-model-list),
+html[data-dsh-prism][data-prism-scheme="light"] body[data-prism-native-skin="on"]:not([data-prism-palette="host"]) [role="listbox"] {
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+}

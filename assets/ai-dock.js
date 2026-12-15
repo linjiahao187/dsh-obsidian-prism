@@ -7,6 +7,7 @@
   const languages = [
     ['zh-CN', '简体中文'], ['zh-TW', '繁體中文'], ['en', 'English'], ['ja', '日本語'],
     ['ko', '한국어'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['tr', 'Türkçe'],
+    ['vi', 'Tiếng Việt'], ['pt-BR', 'Português (Brasil)'],
   ];
   const browserLanguages = { 'zh-CN': 'zh-Hans', 'zh-TW': 'zh-Hant' };
   const defaults = {
