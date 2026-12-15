@@ -69,7 +69,7 @@ const FONTS = {
 const TABS = { appearance: ['外观', 'Appearance'], wallpaper: ['壁纸', 'Wallpaper'],
   workspace: ['工作区', 'Workspace'], mascot: ['像素伙伴', 'Mascot'], ai: ['AI', 'AI'], system: ['系统', 'System'] }
 const MODULE_TABS = ['wallpaper', 'mascot', 'ai']
-const PRISM_VERSION = '1.2.0-dsh.2'
+const PRISM_VERSION = '1.2.0-dsh.3'
 const bool = value => typeof value === 'boolean'
 const setAttr = (node, key, value) => {
   const text = String(value)
@@ -467,6 +467,8 @@ function apply(ctx) {
         ? translated(native, '选择「原版色板」后使用 Harness 的配色。', 'Host palette uses the Harness colors.')
         : native.t(key, fallback),
       setThemeMode: mode => save({ themeOverride: mode }) })
+    // Embed compact Home Studio local usage card right at the top of Appearance (the default Settings/Dock landing tab)
+    window.PrismDshHomeStudio?.mount(host, { prepend: true, lang: native.lang })
     // The editor lives in Prism’s settings rather than an Antigravity-only native file bridge.
     host.querySelector('[data-prism-control="customCssActions"]')?.remove()
     if (!nativeTheme()?.setFontFamily) {
@@ -518,6 +520,8 @@ function apply(ctx) {
           'Adds subtle optical styling to native DSH approval cards, dialogs, and menus; automatically yields to Host palette.'),
       )
     }
+    const telemetryPane = host.querySelector('[data-ws-subtab="telemetry"]')
+    if (telemetryPane) window.PrismDshHomeStudio?.mount(telemetryPane, { prepend: true, lang: x.lang })
     const stats = host.querySelector('[data-dock-section="telemetry"]')
     if (stats) {
       const { segment } = settings(ctx)
@@ -580,6 +584,13 @@ function apply(ctx) {
     window.__agPrismDockModules[key] = { render, getSearchItems: native => {
       const mod = sources[key]
       const items = mod?.getSearchItems ? mod.getSearchItems(schemaCtx(native)) : searchItems(render, key, native)
+      if (key === 'appearance') {
+        const ax = schemaCtx(native)
+        const hsTitle = translated(ax, 'Home Studio 本机用量', 'Home Studio Local Usage')
+        return [{ id: 'appearance:home-studio-usage', key: 'home-studio-usage', fieldId: 'home-studio-usage',
+          tab: key, sectionId: 'home-studio-usage', title: hsTitle, label: hsTitle,
+          keywords: 'Home Studio 用量 token 统计 仪表盘 缓存 模型' }, ...items]
+      }
       if (key !== 'workspace') return items
       const filtered = items.filter(item => item?.key !== 'telemetryPassiveQuotaOnly' && item?.key !== 'sidebarStudio')
       const wx = schemaCtx(native)
@@ -819,7 +830,8 @@ function apply(ctx) {
     window[Symbol.for('obsidian-prism-dsh.mascot')]?.dispose?.()
     window[Symbol.for('obsidian-prism-dsh.conversation')]?.dispose?.()
     window[Symbol.for('obsidian-prism-dsh.codex-flow')]?.dispose?.()
-    window[Symbol.for('obsidian-prism-dsh.home-studio')]?.dispose?.()
+    window.PrismDshHomeStudio?.dispose?.()
+    delete window.PrismDshHomeStudio
     for (const name of bgAttributes) body.removeAttribute(name)
     for (const name of rootAttributes) root.removeAttribute(name)
     root.removeAttribute('data-ag-prism-wallpaper')
