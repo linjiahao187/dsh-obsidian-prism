@@ -7,7 +7,7 @@ const vendor = name => `assets/vendor/dock/${name}`
 const join = async (files, separator = '\n;\n') => (await Promise.all(files.map(read))).join(separator)
 const dock = await join([...['dock-tokens.css', 'dock-layout.css', 'dock-components.css', 'dock-swiss.css'].map(vendor),
   'assets/ai-dock.css', 'assets/wallpaper-dock.css', 'assets/mascot-dock.css', 'assets/system-dock.css',
-  'assets/workspace-effects.css', 'assets/workspace-partitions.css', 'assets/chat-mode.css'], '\n')
+  'assets/workspace-effects.css', 'assets/workspace-partitions.css'], '\n')
 const modelFonts = await Promise.all(['googlesansflex', 'googlesanscode'].map(async face => {
   const bytes = await readFile(new URL(`assets/vendor/fonts/${face}.woff2`, import.meta.url))
   return `@font-face{font-family:prism-${face};font-weight:400 700;font-display:swap;src:url(data:font/woff2;base64,${bytes.toString('base64')}) format("woff2")}`
@@ -31,7 +31,7 @@ const sources = await join([
     'dual-mascot-rig', 'tavern-atlas-data', 'octopath-stage-webgl', 'dock-mascot-stage', 'dock-tab-mascot']
     .map(name => `assets/vendor/mascot/${name}.js`),
   'assets/mascot-dock.js', 'assets/wallpaper-dock.js', 'assets/ai-dock.js', 'assets/system-dock.js',
-  'assets/workspace-partitions.js', 'assets/chat-mode.js', 'assets/vial-quotas.js',
+  'assets/workspace-partitions.js', 'assets/vial-quotas.js',
 ])
 const effects = await join(['assets/composer.js', 'assets/visual-accents.js', 'assets/wallpaper.js',
   'assets/mascot.js', 'assets/model-keyboard.js', 'assets/vendor/models/hold-ring.js',

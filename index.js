@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Modified 2026-12-15: guard schemastery.volatile() and settings.configure() for DSH 0.2.2-rc.x compatibility.
+// Modified 2026-12-15: guard schemastery.volatile() and settings.configure() for DSH 0.2.2-rc.x compatibility; remove unused Prism Chat preset registration.
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import Schema from '@deepseek-ai/schemastery';
 import { createWallpaperStore } from './wallpaper-store.js';
 import { createSystemStore } from './system-store.js';
 import { installAiRoutes } from './assets/vendor/ai/host.js';
-import { installChatMode } from './assets/vendor/chat/host.js';
 
 export const name = 'obsidian-prism';
 
@@ -20,7 +19,6 @@ const daylight = new URL('./assets/daylight-blinds.avif', import.meta.url);
 
 export function apply(ctx) {
   installAiRoutes(ctx);
-  installChatMode(ctx);
   ctx.inject(['settings'], scoped => {
     if (typeof scoped.settings?.configure === 'function') {
       scoped.effect(() => scoped.settings.configure({ auto: false }, ctx.fiber));

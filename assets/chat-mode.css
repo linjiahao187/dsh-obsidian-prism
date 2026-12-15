@@ -1,8 +1,0 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
-.prism-chat-mode {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 5px 0;
-}
-.prism-chat-status:empty { display: none; }

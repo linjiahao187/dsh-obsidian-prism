@@ -393,9 +393,11 @@
         applyBtn.disabled = true;
         checkBtn.disabled = true;
         updateStatus.textContent = l('正在下载并更新插件，请稍候…', 'Downloading and installing update…');
+        try { window.sessionStorage?.setItem(UPDATING_FROM_KEY, String(version || '')); } catch {}
         try {
           const res = await request(doc, { action: 'applyUpdate', channel: current().updateChannel });
           if (!alive()) return;
+          try { window.sessionStorage?.removeItem(UPDATING_FROM_KEY); } catch {}
           if (res.alreadyUpToDate) {
             updateStatus.textContent = l(`已是最新版本 (v${res.currentVersion || version})`, `Up to date (v${res.currentVersion || version})`);
             report(l('当前已是最新版本。', 'Already up to date.'));
@@ -408,6 +410,7 @@
           }
         } catch (error) {
           if (!alive()) return;
+          try { window.sessionStorage?.removeItem(UPDATING_FROM_KEY); } catch {}
           applyBtn.disabled = false;
           applyBtn.removeAttribute?.('disabled');
           updateStatus.textContent = l('更新失败，请稍后重试。', 'Update failed. Please try again later.');
@@ -487,7 +490,31 @@
   }
 
   const AUTO_CHECK_KEY = 'dsh-prism:last-update-check-at';
+  const UPDATING_FROM_KEY = 'dsh-prism:updating-from';
   const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+  function showUpdatedNotice({ fromVersion, currentVersion, signal }) {
+    if (signal?.aborted || document.getElementById('dsh-prism-update-banner')) return;
+    const isZh = String(document.documentElement.dataset.agCsLanguage || document.documentElement.lang || navigator.language).startsWith('zh');
+    const L = (zh, en) => isZh ? zh : en;
+    const banner = document.createElement('aside');
+    banner.id = 'dsh-prism-update-banner';
+    banner.className = 'dsh-prism-update-banner';
+    banner.setAttribute('role', 'status');
+    const title = document.createElement('div');
+    title.className = 'dsh-prism-update-title';
+    title.textContent = L(`Prism 已更新至 v${currentVersion}`, `Prism updated to v${currentVersion}`);
+    const desc = document.createElement('div');
+    desc.className = 'dsh-prism-update-desc';
+    desc.textContent = fromVersion
+      ? L(`已从 v${fromVersion} 热更新完成并生效`, `Hot-updated from v${fromVersion} and active`)
+      : L('新版本已加载并生效', 'The new version is now active');
+    banner.append(title, desc);
+    document.body.append(banner);
+    const close = () => banner.remove();
+    const timer = setTimeout(close, 5000);
+    signal?.addEventListener('abort', () => { clearTimeout(timer); close(); }, { once: true });
+  }
 
   function showUpdateBanner({ latestVersion, currentVersion, channel, save, signal }) {
     if (signal?.aborted || document.getElementById('dsh-prism-update-banner')) return;
@@ -519,9 +546,11 @@
       laterBtn.disabled = true;
       ignoreBtn.disabled = true;
       desc.textContent = L('正在下载并更新插件，请稍候…', 'Downloading and installing update…');
+      try { window.sessionStorage?.setItem(UPDATING_FROM_KEY, String(currentVersion || '')); } catch {}
       try {
         const res = await request(document, { action: 'applyUpdate', channel });
         if (signal?.aborted || !banner.isConnected) return;
+        try { window.sessionStorage?.removeItem(UPDATING_FROM_KEY); } catch {}
         if (res.alreadyUpToDate) {
           desc.textContent = L('当前已是最新版本。', 'Already up to date.');
           laterBtn.textContent = L('关闭', 'Close');
@@ -537,6 +566,7 @@
         }
       } catch {
         if (signal?.aborted || !banner.isConnected) return;
+        try { window.sessionStorage?.removeItem(UPDATING_FROM_KEY); } catch {}
         desc.textContent = L('更新失败，可在「系统 → 通用 → 版本与更新」重试。', 'Update failed. Retry in System → General → Version & updates.');
         updateBtn.disabled = false;
         laterBtn.disabled = false;
@@ -556,6 +586,13 @@
 
   function startAutoUpdateCheck({ getConfig, save, version, signal }) {
     if (signal?.aborted) return;
+    try {
+      const fromVersion = window.sessionStorage?.getItem(UPDATING_FROM_KEY);
+      if (fromVersion && fromVersion !== String(version || '')) {
+        window.sessionStorage.removeItem(UPDATING_FROM_KEY);
+        showUpdatedNotice({ fromVersion, currentVersion: version, signal });
+      }
+    } catch {}
     const timer = setTimeout(() => {
       if (signal?.aborted) return;
       const cfg = getConfig?.() || {};

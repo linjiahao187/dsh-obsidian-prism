@@ -28,7 +28,7 @@ const MODES = {
   composerDrafts: ['on', 'off'], placeholderStyle: ['studio', 'host'], scrollBottomMotion: ['smooth', 'instant'],
   inlineDiff: ['on', 'off'], strictInputFocus: ['on', 'off'], sidebarNavFold: ['on', 'off'],
   projectPartitions: ['on', 'off'], omniModule: ['on', 'off'], linkTarget: ['builtin', 'external'],
-  sidebarStudio: ['on', 'off'], sidePanelVerticalTabs: ['on', 'off'],
+  sidePanelVerticalTabs: ['on', 'off'],
   hostLocalization: ['auto', 'on', 'off'], hostPerf: ['on', 'off'], updateChannel: ['stable', 'beta'],
   language: ['auto', 'en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR'],
 }
@@ -49,7 +49,7 @@ const DEFAULTS = {
   contextGuard: 'on', compactThreshold: '90', effortSliderModule: 'on', effortMemory: 'on', effortEntries: {},
   composerDrafts: 'off', placeholderStyle: 'studio', scrollBottomMotion: 'smooth',
   contextMenu: true, inlineDiff: 'on', strictInputFocus: 'on', sidebarRestyle: true, sidebarNavFold: 'off',
-  projectPartitions: 'off', omniModule: 'on', linkTarget: 'builtin', sidebarStudio: 'off', sidePanelVerticalTabs: 'off',
+  projectPartitions: 'off', omniModule: 'on', linkTarget: 'builtin', sidePanelVerticalTabs: 'off',
   hostLocalization: 'auto', hostPerf: 'on', updateChannel: 'stable',
   wallpaperLast: 'obsidian-caustics', wallpaperItem: '', wallpaperMood: 'auto', wallpaperStage: 'melt', wallpaperFit: 'cover',
   wallpaperAdaptiveTint: true, wallpaperBottomAura: true, wallpaperPauseOnBlur: true,
@@ -68,7 +68,7 @@ const FONTS = {
 const TABS = { appearance: ['外观', 'Appearance'], wallpaper: ['壁纸', 'Wallpaper'],
   workspace: ['工作区', 'Workspace'], mascot: ['像素伙伴', 'Mascot'], ai: ['AI', 'AI'], system: ['系统', 'System'] }
 const MODULE_TABS = ['wallpaper', 'mascot', 'ai']
-const PRISM_VERSION = '1.1.0-dsh.2'
+const PRISM_VERSION = '1.1.0-dsh.3'
 const bool = value => typeof value === 'boolean'
 const setAttr = (node, key, value) => {
   const text = String(value)
@@ -486,16 +486,16 @@ function apply(ctx) {
   function renderWorkspace(host, ctx) {
     const x = schemaCtx(ctx)
     originalWorkspace.render(host, x)
-    // Antigravity-only Redux/RPC passive quota toggle does not apply to DSH (already 100% local read-only).
+    // Remove controls that do not apply to DSH (Antigravity-only passive quota toggle & removed Prism Chat mode).
     host.querySelector('[data-prism-control="telemetryPassiveQuotaOnly"]')?.remove()
+    host.querySelector('[data-prism-control="sidebarStudio"]')?.remove()
+    host.querySelector('[data-ws-subparams="sidebarStudio"]')?.remove()
     annotate(host, 'composerDrafts', translated(x, '草稿由 DSH 自己跨会话保存。',
       'DSH handles draft persistence itself.'), true)
     annotate(host, 'contextGuard', translated(x, '使用 DSH 原生上下文读数，超过阈值时提示运行 /compact。',
       'Uses the native context reading and offers a /compact reminder at the threshold.'))
     window.PrismDshPartitions?.render(host, { ctx: x, config: draft, update: save,
       workspaces: nativeWorkspaces()?.list, openHostSettings })
-    window.PrismDshChatMode?.render(host, { ctx: x, workspace: ctx.get?.('uiWorkspace'),
-      sessions: ctx.get?.('sessions'), workspaces: nativeWorkspaces()?.list })
     const stats = host.querySelector('[data-dock-section="telemetry"]')
     if (stats) {
       const { segment } = settings(ctx)
@@ -559,8 +559,9 @@ function apply(ctx) {
       const mod = sources[key]
       const items = mod?.getSearchItems ? mod.getSearchItems(schemaCtx(native)) : searchItems(render, key, native)
       if (key !== 'workspace') return items
+      const filtered = items.filter(item => item?.key !== 'telemetryPassiveQuotaOnly' && item?.key !== 'sidebarStudio')
       const title = translated(schemaCtx(native), '上下文试管', 'Context vial')
-      return [...items, { id: 'workspace:contextVialMode', key: 'contextVialMode', fieldId: 'contextVialMode',
+      return [...filtered, { id: 'workspace:contextVialMode', key: 'contextVialMode', fieldId: 'contextVialMode',
         tab: key, subTab: 'telemetry', sectionId: 'telemetry', title, label: title }]
     } }
   }
@@ -780,7 +781,6 @@ function apply(ctx) {
     window.PrismDshAI?.dispose?.()
     window.PrismDshWorkspace?.dispose?.()
     window.PrismDshPartitions?.dispose?.()
-    delete window.PrismDshChatMode
     delete window.PrismDshVialQuotas
     delete window.PrismDshStats
     window.__agPrismDshMascotDock?.dispose?.()
