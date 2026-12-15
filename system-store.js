@@ -77,6 +77,34 @@ async function fetchJson(url, timeoutMs = 12000) {
   return res.json();
 }
 
+function isBetaPrerelease(version) {
+  return /-(?:alpha|beta|rc)(?:\.|$|\d)/i.test(String(version || ''));
+}
+
+async function listRemoteGitTags(timeoutMs = 10000) {
+  const { stdout } = await execFileAsync(
+    'git',
+    ['-c', 'credential.helper=', 'ls-remote', '--tags', '--', `https://github.com/${UPDATE_REPO}.git`],
+    { timeout: timeoutMs, maxBuffer: 1024 * 1024 },
+  );
+  const byTag = new Map();
+  for (const line of String(stdout || '').split(/\r?\n/)) {
+    const match = /^([0-9a-f]{40})\trefs\/tags\/([^\s]+)$/i.exec(line.trim());
+    if (!match) continue;
+    const sha = match[1];
+    const ref = match[2];
+    if (ref.endsWith('^{}')) {
+      const tagName = ref.slice(0, -3);
+      byTag.set(tagName, { tag: tagName, commit: sha, peeled: true });
+    } else if (!byTag.get(ref)?.peeled) {
+      byTag.set(ref, { tag: ref, commit: sha, peeled: false });
+    }
+  }
+  return [...byTag.values()]
+    .map(entry => ({ ...entry, version: normalizeVersion(entry.tag) }))
+    .filter(entry => /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(entry.version));
+}
+
 async function checkRemoteRelease(channel = 'stable') {
   const currentVersion = await readRunningVersion();
   let tag = '';
@@ -84,27 +112,46 @@ async function checkRemoteRelease(channel = 'stable') {
   let commit = '';
   let publishedAt = '';
 
+  // Primary: git ls-remote --tags (real-time, exact 40-char commit SHA, immune to GitHub API 403 rate limits)
   try {
-    const releases = await fetchJson(`https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=10`);
-    const valid = Array.isArray(releases) ? releases.filter(r => r && !r.draft && typeof r.tag_name === 'string') : [];
-    const chosen = channel === 'beta'
-      ? valid[0]
-      : (valid.find(r => !r.prerelease) || valid[0]);
-    if (chosen) {
-      tag = chosen.tag_name;
-      latestVersion = normalizeVersion(chosen.tag_name);
-      publishedAt = typeof chosen.published_at === 'string' ? chosen.published_at : '';
-      try {
-        const commitInfo = await fetchJson(`https://api.github.com/repos/${UPDATE_REPO}/commits/${encodeURIComponent(tag)}`, 8000);
-        if (typeof commitInfo?.sha === 'string' && /^[0-9a-f]{40}$/i.test(commitInfo.sha)) {
-          commit = commitInfo.sha;
-        }
-      } catch {
-        // Fallback: install by tag if commit lookup fails
-      }
+    const tags = await listRemoteGitTags(10000);
+    const pool = channel === 'beta'
+      ? tags
+      : (tags.filter(t => !isBetaPrerelease(t.version)).length ? tags.filter(t => !isBetaPrerelease(t.version)) : tags);
+    pool.sort((a, b) => compareVersions(b.version, a.version));
+    const best = pool[0];
+    if (best) {
+      tag = best.tag;
+      latestVersion = best.version;
+      commit = best.commit;
     }
   } catch {
-    // Rate-limited or API unreachable: fall back to raw package.json on main
+    // Fallback to GitHub REST API / raw package.json when git is unavailable
+  }
+
+  if (!latestVersion) {
+    try {
+      const releases = await fetchJson(`https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=10`);
+      const valid = Array.isArray(releases) ? releases.filter(r => r && !r.draft && typeof r.tag_name === 'string') : [];
+      const chosen = channel === 'beta'
+        ? valid[0]
+        : (valid.find(r => !r.prerelease) || valid[0]);
+      if (chosen) {
+        tag = chosen.tag_name;
+        latestVersion = normalizeVersion(chosen.tag_name);
+        publishedAt = typeof chosen.published_at === 'string' ? chosen.published_at : '';
+        try {
+          const commitInfo = await fetchJson(`https://api.github.com/repos/${UPDATE_REPO}/commits/${encodeURIComponent(tag)}`, 8000);
+          if (typeof commitInfo?.sha === 'string' && /^[0-9a-f]{40}$/i.test(commitInfo.sha)) {
+            commit = commitInfo.sha;
+          }
+        } catch {
+          // Fallback: install by tag if commit lookup fails
+        }
+      }
+    } catch {
+      // Rate-limited or API unreachable: fall back to raw package.json on main
+    }
   }
 
   if (!latestVersion) {
