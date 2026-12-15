@@ -12,9 +12,9 @@
   const arcLength = 2 * Math.PI * 4.75;
   const noData = Object.freeze({});
   const BLOCK_ORDER = ['ctx', 'perf', 'quota'];
-  const SHED_ORDER = ['tokens', 'ttft', 'cache', 'speed', 'week', 'five', 'ctxLabel', 'ctxPct'];
+  const SHED_ORDER = ['tokens', 'ttft', 'cache', 'speed', 'week', 'five', 'ctxPct'];
   const DEFAULT_WIDTHS = {
-    five: 44, week: 44, speed: 62, ttft: 60, tokens: 56, cache: 62, context: 56,
+    five: 44, week: 44, speed: 62, ttft: 60, tokens: 56, cache: 62, context: 40,
   };
   let syncModelPicker;
   let sequence = 0;
@@ -153,9 +153,8 @@
     minibar.setAttribute('aria-hidden', 'true');
     const barFill = node('i');
     minibar.append(barFill);
-    const ctxLbl = node('span', 'prism-chip-label prism-ctx-label', 'Ctx');
     const ctxVal = node('strong', 'prism-chip-val prism-ctx-pct', '—');
-    const ctxChip = mkChip('context', [gauge, minibar, ctxLbl, ctxVal]);
+    const ctxChip = mkChip('context', [gauge, minibar, ctxVal]);
     ctxChip.dataset.testid = 'dashboard-vial-trigger';
 
     const chips = {
@@ -384,7 +383,6 @@
         if (k === 'context') continue;
         el.toggleAttribute('data-prism-shed', shed.has(k));
       }
-      ctxLbl.toggleAttribute('data-prism-shed', shed.has('ctxLabel'));
       ctxVal.toggleAttribute('data-prism-shed', shed.has('ctxPct'));
       root.dataset.prismVialTier = String(level);
     }
@@ -397,10 +395,7 @@
         if (el.hidden) continue;
         if (k !== 'context' && shed.has(k)) continue;
         let w = chipWidths.get(k) || DEFAULT_WIDTHS[k] || 50;
-        if (k === 'context') {
-          if (shed.has('ctxPct')) w = 24;
-          else if (shed.has('ctxLabel')) w = 42;
-        }
+        if (k === 'context' && shed.has('ctxPct')) w = 24;
         total += w;
         visibleCount += 1;
       }
@@ -425,7 +420,7 @@
       for (const [k, el] of Object.entries(chips)) {
         if (!el.hidden && !el.hasAttribute('data-prism-shed')) {
           const w = el.getBoundingClientRect().width;
-          if (w > 8 && !(k === 'context' && (ctxLbl.hasAttribute('data-prism-shed') || ctxVal.hasAttribute('data-prism-shed')))) {
+          if (w > 8 && !(k === 'context' && ctxVal.hasAttribute('data-prism-shed'))) {
             chipWidths.set(k, w);
           }
         }
@@ -657,7 +652,6 @@
       cacheChip.title = summaryNote || translate('Prompt 缓存命中率', 'Prompt cache hit rate');
 
       const pct = percentage(d);
-      ctxLbl.textContent = 'Ctx';
       ctxVal.textContent = pct;
       ctxChip.hidden = !showContext;
       ctxChip.dataset.warn = critical ? '2' : '';
