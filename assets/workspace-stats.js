@@ -106,7 +106,7 @@
     }
   }
 
-  function mount(parent, getConfig, setConfig, getUsageSummary) {
+  function mount(parent, getConfig, setConfig) {
     const root = node('span', 'prism-dsh-vial-seat');
     root.dataset.prismVialSeat = '';
     root.dataset.testid = 'composer-telemetry-stream';
@@ -311,22 +311,10 @@
       notation: 'compact', maximumFractionDigits: 1,
     }).format(value);
     const displayMode = () => cfg.contextVialMode || 'physical';
-    const isHeroScreen = () => Boolean(root.closest('[data-conversation-content][data-content-phase="hero"]'));
+    const isActiveConversation = () => Boolean(root.closest('[data-conversation-content][data-content-phase="active"]'));
     const canAnimate = () => !reduceMotion.matches && document.body.dataset.prismMotion !== 'off';
 
     function effectiveData() {
-      if (data.hasLive) return { ...data, isSummary: false };
-      const summary = typeof getUsageSummary === 'function' ? getUsageSummary() : null;
-      if (summary && isHeroScreen()) {
-        return {
-          ...data,
-          tps: Number.isFinite(summary.avgTps) ? summary.avgTps : null,
-          ttft: Number.isFinite(summary.avgTtftMs) ? summary.avgTtftMs : null,
-          cache: Number.isFinite(summary.cacheHitRate) ? summary.cacheHitRate : null,
-          total: Number.isFinite(summary.totalTokens) ? summary.totalTokens : null,
-          isSummary: true,
-        };
-      }
       return { ...data, isSummary: false };
     }
 
@@ -600,7 +588,8 @@
       const showContext = !telemetryOff && displayMode() !== 'off' && mSet.has('context');
       const anyVisible = showFive || showWeek || showSpeed || showTtft || showTokens || showCache || showContext;
 
-      root.hidden = telemetryOff || !anyVisible;
+      const inActive = isActiveConversation();
+      root.hidden = telemetryOff || !anyVisible || !inActive;
       root.dataset.vialMode = physical ? 'vial' : 'bar';
       root.dataset.warn = String(critical);
       root.dataset.vialAvailable = String(d.occupied !== null);
@@ -956,22 +945,6 @@
     function setModelPicker() {}
     syncModelPicker = setModelPicker;
 
-    let usageSummary = null;
-    let usageFetchAt = 0;
-    function refreshUsageSummary() {
-      if (Date.now() - usageFetchAt < 15000 && usageSummary) return;
-      usageFetchAt = Date.now();
-      void fetch(new URL('api/obsidian-prism/usage', document.baseURI))
-        .then(r => (r.ok ? r.json() : null))
-        .then(json => {
-          if (json?.ok) {
-            usageSummary = json;
-            for (const view of liveViews) view.syncConfig();
-          }
-        })
-        .catch(() => {});
-    }
-
     function syncAll() {
       for (const view of liveViews) view.syncConfig();
     }
@@ -991,10 +964,9 @@
       const modelSelection = props.useProjection('modelSelection');
       React.useLayoutEffect(() => {
         if (!ref.current) return;
-        const current = mount(ref.current, getConfig, setConfig, () => usageSummary);
+        const current = mount(ref.current, getConfig, setConfig);
         view.current = current;
         liveViews.add(current);
-        refreshUsageSummary();
         return () => {
           current.dispose();
           liveViews.delete(current);
@@ -1023,7 +995,6 @@
     const observer = new MutationObserver(records => {
       if (records.some(record => record.attributeName === 'data-content-phase')) {
         syncAll();
-        refreshUsageSummary();
       }
     });
     observer.observe(document.body, { childList: false, subtree: true, attributes: true, attributeFilter: ['data-content-phase'] });

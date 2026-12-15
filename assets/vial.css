@@ -447,6 +447,8 @@ html[data-prism-scheme="light"] .prism-vial-chip[data-warn="2"] .prism-chip-val 
 .prism-dsh-vial-seat[data-warn="true"] .prism-vial-indicator { stroke: var(--prism-warning, #e5a159); }
 .prism-dsh-vial-seat[data-warn="true"] .prism-vial-minibar i { background: var(--prism-warning, #e5a159); }
 
+/* Only show telemetry in active conversations; keep the New Session (Hero) screen clean */
+[data-conversation-content]:not([data-content-phase="active"]) .prism-vial-host,
 .prism-vial-host[hidden],
 .prism-vial-host:has(> .prism-dsh-vial-seat[hidden]),
 .prism-dsh-vial-seat[hidden],
