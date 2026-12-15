@@ -1,6 +1,6 @@
 {
   "name": "dsh-obsidian-prism",
-  "version": "1.1.0-dsh.4",
+  "version": "1.1.0-dsh.5",
   "private": true,
   "type": "module",
   "description": "Unofficial DeepSeek Harness plugin port of RMvdesi/obsidian-prism (GPL-3.0-only) — Obsidian Prism optical UI, 3D keyboard picker, physical context vial, wallpapers, and pixel mascots.",

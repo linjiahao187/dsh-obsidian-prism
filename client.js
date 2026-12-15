@@ -19302,7 +19302,7 @@ return{render:renderMascot,getSearchItems:getMascotSearchItems,dispose};
           )),
         ]),
       ];
-      const updateStatus = text('span', 'dock-muted', l('点击「检查更新」获取最新版本', 'Click Check for updates to look for newer releases'));
+      const updateStatus = mk('p', { class: 'dock-muted', role: 'status', text: l('点击「检查更新」获取最新版本', 'Click Check for updates to look for newer releases') });
       const checkBtn = button(l('检查更新', 'Check for updates'), 'check-update', () => void runCheckUpdate());
       const applyBtn = button(l('立即更新', 'Update now'), 'apply-update', () => void runApplyUpdate(), 'dock-btn-primary', { disabled: true });
       applyBtn.disabled = true;
@@ -19366,7 +19366,7 @@ return{render:renderMascot,getSearchItems:getMascotSearchItems,dispose};
         }
       }
 
-      const autoUpdateRow = kit.switchRow(vm, {
+      const autoUpdateRow = kit.toggleRow(vm, {
         key: 'autoCheckUpdates', fieldId: 'autoCheckUpdates', rowClass: 'dock-row', labelWrapClass: 'dock-row-info',
         labelClass: 'dock-row-label', title: l('启动时自动检查更新并弹窗提示', 'Auto-check and notify on updates'),
         desc: l('发现新版时在右下角轻提示，可直接一键更新。', 'Shows a non-intrusive notice when a newer release is available.'),
@@ -19378,7 +19378,8 @@ return{render:renderMascot,getSearchItems:getMascotSearchItems,dispose};
       const about = card('about-version', l('版本与更新', 'Version & updates'), [
         statusRow(l('当前版本', 'Current version'), text('span', 'dock-badge', 'v' + String(version).replace(/^v/i, ''))),
         autoUpdateRow,
-        div('dock-row', [updateStatus, div('dock-btn-row', [checkBtn, applyBtn])]),
+        div('dock-row', [info(l('手动更新', 'Manual update')), div('dock-btn-row', [checkBtn, applyBtn])]),
+        updateStatus,
         muted(l('Obsidian Prism 适配版 · GPL-3.0-only（基于 RMvdesi/obsidian-prism）', 'Obsidian Prism Port · GPL-3.0-only (based on RMvdesi/obsidian-prism)')),
       ]);
       const form = div('prism-system-general', [
@@ -26169,7 +26170,7 @@ const FONTS = {
 const TABS = { appearance: ['外观', 'Appearance'], wallpaper: ['壁纸', 'Wallpaper'],
   workspace: ['工作区', 'Workspace'], mascot: ['像素伙伴', 'Mascot'], ai: ['AI', 'AI'], system: ['系统', 'System'] }
 const MODULE_TABS = ['wallpaper', 'mascot', 'ai']
-const PRISM_VERSION = '1.1.0-dsh.4'
+const PRISM_VERSION = '1.1.0-dsh.5'
 const bool = value => typeof value === 'boolean'
 const setAttr = (node, key, value) => {
   const text = String(value)
