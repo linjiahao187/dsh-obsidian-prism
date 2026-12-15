@@ -122,3 +122,16 @@ html[data-prism-scheme=light] .dsh-prism-update-btn {
   opacity: 0.5;
   cursor: default;
 }
+
+/* macOS hiddenInset titlebar: DeepSeek Harness base.css applies
+ * `html[data-platform=darwin] body > :not(#root) { -webkit-app-region: no-drag }`.
+ * Pass-through overlays mounted directly under body must reset app-region so
+ * they never swallow the draggable top window strip. */
+html[data-platform="darwin"] body > #ag-prism-overlay-portal,
+html[data-platform="darwin"] body > .prism-dsh-wallpaper,
+html[data-platform="darwin"] body > [data-prism-composer-caret],
+html[data-platform="darwin"] body > .ag-pp-hold-ring,
+html[data-platform="darwin"] body > [data-testid="ag-prism-dock-host"][data-dock-layout="overlay"] {
+  -webkit-app-region: initial !important;
+  app-region: initial !important;
+}

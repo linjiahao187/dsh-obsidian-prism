@@ -9,6 +9,8 @@
   inset: 0;
   z-index: 9992;
   pointer-events: none;
+  -webkit-app-region: initial;
+  app-region: initial;
 }
 :host([data-dock-layout="pinned"]) {
   position: relative;
