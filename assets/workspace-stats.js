@@ -1,15 +1,21 @@
 /*
  * Obsidian Prism — Copyright (C) 2026 RMvdesi
- * https://github.com/RMvdesi/obsidian-prism/tree/v1.0.9
+ * https://github.com/RMvdesi/obsidian-prism/tree/v1.1.0-beta.4
  * SPDX-License-Identifier: GPL-3.0-only
- * Adapts the original physical vial to Alpha 4 conversation projections.
+ * Adapts upstream Antigravity in-composer telemetry strip, physical water vial,
+ * independent speed card, and Workspace telemetry controls to DeepSeek Harness.
  */
 (() => {
   'use strict';
 
-  const nativeSlot = 'conversation.composer.dock';
-  const arcLength = 2 * Math.PI * 5.5;
+  const composerSlot = 'conversation.input.right';
+  const arcLength = 2 * Math.PI * 4.75;
   const noData = Object.freeze({});
+  const BLOCK_ORDER = ['ctx', 'perf', 'quota'];
+  const SHED_ORDER = ['tokens', 'ttft', 'cache', 'speed', 'week', 'five', 'ctxLabel', 'ctxPct'];
+  const DEFAULT_WIDTHS = {
+    five: 44, week: 44, speed: 62, ttft: 60, tokens: 56, cache: 62, context: 56,
+  };
   let syncModelPicker;
   let sequence = 0;
   const count = value => Number.isFinite(value) && value >= 0 ? value : null;
@@ -18,24 +24,45 @@
   function node(tag, className = '', text = '') {
     const item = document.createElement(tag);
     if (className) item.className = className;
-    item.textContent = text;
+    if (text !== '') item.textContent = text;
     return item;
   }
 
   function ring() {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'prism-vial-ring');
-    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('viewBox', '0 0 14 14');
     svg.setAttribute('aria-hidden', 'true');
     for (const className of ['prism-vial-track', 'prism-vial-indicator']) {
       const circle = document.createElementNS(svg.namespaceURI, 'circle');
       circle.setAttribute('class', className);
-      circle.setAttribute('cx', '8');
-      circle.setAttribute('cy', '8');
-      circle.setAttribute('r', '5.5');
+      circle.setAttribute('cx', '7');
+      circle.setAttribute('cy', '7');
+      circle.setAttribute('r', '4.75');
       svg.append(circle);
     }
     return svg;
+  }
+
+  function parseMetrics(cfg) {
+    const raw = String(cfg?.telemetryMetrics || '').trim();
+    const list = raw
+      ? raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+      : (cfg?.telemetryQuotaMode === 'both'
+        ? ['five', 'week', 'speed', 'cache', 'context']
+        : ['auto', 'speed', 'cache', 'context']);
+    return new Set(list);
+  }
+
+  function parseCardOrder(raw) {
+    const out = [];
+    for (const part of String(raw || '').split(',').map(s => s.trim().toLowerCase())) {
+      if (BLOCK_ORDER.includes(part) && !out.includes(part)) out.push(part);
+    }
+    for (const fallback of BLOCK_ORDER) {
+      if (!out.includes(fallback)) out.push(fallback);
+    }
+    return out;
   }
 
   function readData(data) {
@@ -50,50 +77,112 @@
     const output = count(data.usage?.outputTokens);
     const tps = count(data.stats?.decodeMs) > 0 && count(data.stats?.decodeTokens) > 0 ? data.stats.decodeTokens * 1000 / data.stats.decodeMs : null;
     const ttft = count(data.stats?.ttftSteps) > 0 && count(data.stats?.ttftMs) !== null ? data.stats.ttftMs / data.stats.ttftSteps : null;
-    return { used, capacity, occupied, estimated: projected !== null, layers, ratios, tps, ttft,
-      total: data.usage ? input + (output || 0) : null,
+    const hasUsage = Boolean(data.usage) && (input > 0 || (output || 0) > 0);
+    return {
+      used, capacity, occupied, estimated: projected !== null, layers, ratios, tps, ttft,
+      total: hasUsage ? input + (output || 0) : null,
       cache: input > 0 ? (count(data.usage?.cacheReadTokens) || 0) / input : null,
-      running: data.running === true };
+      running: data.running === true,
+      hasLive: occupied !== null || tps !== null || ttft !== null || hasUsage,
+    };
   }
 
-  function mount(parent, getConfig, setConfig) {
+  function insertCompactCommand(fromNode) {
+    const card = fromNode?.closest?.('[data-composer-card]') || document.querySelector('[data-composer-card]');
+    const editor = card?.querySelector('[data-composer-input][contenteditable="true"]');
+    if (!editor) return false;
+    editor.focus({ preventScroll: true });
+    const sel = document.getSelection();
+    if (sel) {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    try {
+      return document.execCommand('insertText', false, '/compact');
+    } catch {
+      return false;
+    }
+  }
+
+  function mount(parent, getConfig, setConfig, getUsageSummary) {
     const root = node('span', 'prism-dsh-vial-seat');
     root.dataset.prismVialSeat = '';
     root.dataset.testid = 'composer-telemetry-stream';
-    const trigger = node('button', 'prism-vial-trigger');
-    trigger.type = 'button';
-    trigger.dataset.testid = 'dashboard-vial-trigger';
-    trigger.setAttribute('aria-haspopup', 'dialog');
-    trigger.setAttribute('aria-expanded', 'false');
+
+    const barEl = node('span', 'prism-vial-bar');
+    barEl.setAttribute('role', 'group');
+
+    const mkChip = (cardKey, children) => {
+      const btn = node('button', 'prism-vial-chip');
+      btn.type = 'button';
+      btn.dataset.card = cardKey;
+      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.setAttribute('aria-expanded', 'false');
+      for (const ch of children) btn.append(ch);
+      return btn;
+    };
+
+    const fiveLbl = node('span', 'prism-chip-label', '5h');
+    const fiveVal = node('strong', 'prism-chip-val', '—');
+    const fiveChip = mkChip('five', [fiveLbl, fiveVal]);
+
+    const weekLbl = node('span', 'prism-chip-label', '周');
+    const weekVal = node('strong', 'prism-chip-val', '—');
+    const weekChip = mkChip('week', [weekLbl, weekVal]);
+
+    const speedVal = node('strong', 'prism-chip-val', '—');
+    const speedUnit = node('span', 'prism-chip-unit', 't/s');
+    const speedChip = mkChip('speed', [speedVal, speedUnit]);
+
+    const ttftLbl = node('span', 'prism-chip-label', 'TTFT');
+    const ttftVal = node('strong', 'prism-chip-val', '—');
+    const ttftChip = mkChip('ttft', [ttftLbl, ttftVal]);
+
+    const tokVal = node('strong', 'prism-chip-val', '—');
+    const tokUnit = node('span', 'prism-chip-unit', 'tok');
+    const tokChip = mkChip('tokens', [tokVal, tokUnit]);
+
+    const cacheLbl = node('span', 'prism-chip-label', '缓存');
+    const cacheVal = node('strong', 'prism-chip-val', '—');
+    const cacheChip = mkChip('cache', [cacheLbl, cacheVal]);
+
     const gauge = ring();
-    const bar = node('span', 'prism-vial-minibar');
-    bar.setAttribute('aria-hidden', 'true');
+    const minibar = node('span', 'prism-vial-minibar');
+    minibar.setAttribute('aria-hidden', 'true');
     const barFill = node('i');
-    bar.append(barFill);
-    const triggerText = node('span', 'prism-vial-trigger-text');
-    const five = node('span', 'prism-vial-quota');
-    five.dataset.prismVialQuota = 'five';
-    const weekly = node('span', 'prism-vial-quota');
-    weekly.dataset.prismVialQuota = 'weekly';
-    const divider = node('span', 'prism-vial-divider', '·');
-    divider.setAttribute('aria-hidden', 'true');
-    const liveReadout = node('span', 'prism-vial-live-readout');
-    const ctxReadout = node('span', 'prism-vial-trigger-context');
-    ctxReadout.append(gauge, bar, triggerText);
-    trigger.append(five, weekly, divider, liveReadout, ctxReadout);
-    root.append(trigger);
+    minibar.append(barFill);
+    const ctxLbl = node('span', 'prism-chip-label prism-ctx-label', 'Ctx');
+    const ctxVal = node('strong', 'prism-chip-val prism-ctx-pct', '—');
+    const ctxChip = mkChip('context', [gauge, minibar, ctxLbl, ctxVal]);
+    ctxChip.dataset.testid = 'dashboard-vial-trigger';
+
+    const chips = {
+      five: fiveChip,
+      week: weekChip,
+      speed: speedChip,
+      ttft: ttftChip,
+      tokens: tokChip,
+      cache: cacheChip,
+      context: ctxChip,
+    };
+    const allChips = [fiveChip, weekChip, speedChip, ttftChip, tokChip, cacheChip, ctxChip];
+    barEl.append(...allChips);
+    root.append(barEl);
     parent.append(root);
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const controller = new AbortController();
     const { signal } = controller;
     const popoverId = `prism-vial-panel-${++sequence}`;
+
+    // ── Main Context Vial Popover ───────────────────────────────────────────
     const panel = node('section', 'prism-vial-panel');
     panel.id = popoverId;
     panel.dataset.testid = 'quota-radar-popover';
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'false');
-    trigger.setAttribute('aria-controls', popoverId);
 
     const column = node('div', 'prism-vial-column');
     const well = node('div', 'prism-vial-well');
@@ -108,6 +197,7 @@
 
     const main = node('div', 'prism-vial-main');
     const header = node('div', 'prism-vial-header');
+    header.style.order = '0';
     const title = node('h2', 'prism-vial-heading');
     title.id = popoverId + '-title';
     panel.setAttribute('aria-labelledby', title.id);
@@ -120,7 +210,8 @@
     headRight.append(statusLabel, mode);
     header.append(title, headRight);
 
-    const contextCard = node('section', 'prism-vial-context-card');
+    const contextCard = node('section', 'prism-vial-block prism-vial-context-card');
+    contextCard.dataset.orderBlock = 'ctx';
     const contextHead = node('div', 'prism-vial-context-head');
     const contextLabel = node('span');
     const contextReading = node('strong');
@@ -146,36 +237,73 @@
     });
     contextCard.append(contextHead, track, layerList);
 
-    const quota = node('dl', 'prism-vial-quotas');
+    const quota = node('dl', 'prism-vial-block prism-vial-quotas');
+    quota.dataset.orderBlock = 'quota';
     const quotaWindows = [node('dt'), node('dt')];
     quotaWindows.forEach(key => quota.append(key, node('dd', '', '—')));
-    const perf = node('dl', 'prism-vial-metrics');
+
+    const perf = node('dl', 'prism-vial-block prism-vial-metrics');
+    perf.dataset.orderBlock = 'perf';
+
     const unavailable = node('p', 'prism-vial-message');
-    const warning = node('p', 'prism-vial-warning');
+    unavailable.style.order = '8';
+
+    const warning = node('div', 'prism-vial-warning');
+    warning.style.order = '9';
     warning.setAttribute('role', 'status');
-    main.append(header, contextCard, quota, perf, unavailable, warning);
+    const warningText = node('span');
+    const compactBtn = node('button', 'prism-vial-compact-btn', '/compact');
+    compactBtn.type = 'button';
+    warning.append(warningText, compactBtn);
+
+    main.append(header, contextCard, perf, quota, unavailable, warning);
     panel.append(column, main);
+
+    // ── Independent Speed Card Popover (telemetrySpeedCard = true) ──────────
+    const speedPanel = node('section', 'prism-vial-panel prism-vial-speed-panel');
+    speedPanel.id = popoverId + '-speed';
+    speedPanel.dataset.testid = 'telemetry-speed-popover';
+    speedPanel.setAttribute('role', 'dialog');
+    speedPanel.setAttribute('aria-modal', 'false');
+    const speedHeader = node('div', 'prism-vial-header');
+    const speedTitle = node('h2', 'prism-vial-heading');
+    const speedSource = node('span', 'prism-vial-source');
+    speedHeader.append(speedTitle, speedSource);
+    const speedList = node('dl', 'prism-vial-speed-list');
+    const speedRows = ['speed', 'ttft', 'cache', 'tokens'].map(key => {
+      const dt = node('dt');
+      const dd = node('dd', '', '—');
+      speedList.append(dt, dd);
+      return { key, dt, dd };
+    });
+    speedPanel.append(speedHeader, speedList);
 
     let data = readData(noData);
     let cfg = getConfig();
     let instance = null;
-    let open = false;
+    let activePanel = null; // null | 'main' | 'speed'
+    let activeTrigger = null;
     let pinned = false;
     let overTrigger = false;
     let overPanel = false;
     let hoverTimer = 0;
     let leaveTimer = 0;
-    let modelPanel = null;
-    let openedForModel = false;
     let frameId = 0;
     let layoutId = 0;
+    let fitId = 0;
     let lastFrame = 0;
     let nextDrop = 0;
     let hover = -1;
     let drag = null;
-    let selection;
-    let quotaReadings;
+    let selection = null;
+    let quotaReadings = null;
     let quotaRequest = 0;
+    let shedLevel = 0;
+    let lastMetricSig = '';
+    let expandedModelW = 0;
+    const chipWidths = new Map();
+    let observedRow = null;
+
     const translate = (zh, en) => {
       const selected = cfg.language && cfg.language !== 'auto' ? cfg.language : document.documentElement.lang || navigator.language;
       return String(selected).toLowerCase().startsWith('zh') ? zh : en;
@@ -184,68 +312,211 @@
       notation: 'compact', maximumFractionDigits: 1,
     }).format(value);
     const displayMode = () => cfg.contextVialMode || 'physical';
-    let isHeroFallback = false;
-    const isActiveConversation = () => Boolean(root.closest('[data-conversation-content][data-content-phase="active"]'));
     const isHeroScreen = () => Boolean(root.closest('[data-conversation-content][data-content-phase="hero"]'));
     const canAnimate = () => !reduceMotion.matches && document.body.dataset.prismMotion !== 'off';
-    const percentage = () => data.occupied === null ? '—' : Math.round(data.occupied * 100) + '%';
-    const caution = () => data.occupied !== null && data.occupied >= (cfg.contextGuard === 'on'
-      ? (Number(cfg.compactThreshold) || 85) / 100 : 0.85);
-    const renderState = () => ({
-      isDark: !['crystal', 'alabaster'].includes(document.body.dataset.prismPalette),
-      accentTone: cfg.accentTone, palette: cfg.palette, lightPreset: cfg.lightPreset,
-      hoveredSlice: hover,
-      camp: 'gemini', // Upstream's blue spectral palette, independent of the active provider.
-      fill: data.occupied || 0, ratios: data.ratios, maxTokens: data.capacity,
-      empty: data.occupied === null || data.occupied === 0,
-      noScale: data.capacity === null, critical: caution(),
-      streaming: data.running && canAnimate(), motion: canAnimate() ? document.body.dataset.prismMotion : 'off',
-    });
 
-    // The WebGL canvas finishes sizing after the modal first opens. Reflow
-    // the vial when its content settles to keep the toolbar interactive.
-    const pickerResize = new ResizeObserver(scheduleLayout);
+    function effectiveData() {
+      if (data.hasLive) return { ...data, isSummary: false };
+      const summary = typeof getUsageSummary === 'function' ? getUsageSummary() : null;
+      if (summary && isHeroScreen()) {
+        return {
+          ...data,
+          tps: Number.isFinite(summary.avgTps) ? summary.avgTps : null,
+          ttft: Number.isFinite(summary.avgTtftMs) ? summary.avgTtftMs : null,
+          cache: Number.isFinite(summary.cacheHitRate) ? summary.cacheHitRate : null,
+          total: Number.isFinite(summary.totalTokens) ? summary.totalTokens : null,
+          isSummary: true,
+        };
+      }
+      return { ...data, isSummary: false };
+    }
+
+    const percentage = (d = effectiveData()) => d.occupied === null ? '—' : Math.round(d.occupied * 100) + '%';
+    const thresholdFraction = () => {
+      if (cfg.contextGuard !== 'on') return null;
+      if (cfg.compactThreshold === 'off') return null;
+      const n = Number(cfg.compactThreshold);
+      return Number.isFinite(n) && n > 0 ? n / 100 : 0.85;
+    };
+    const caution = (d = effectiveData()) => {
+      if (d.occupied === null) return false;
+      const thr = thresholdFraction();
+      return thr !== null ? d.occupied >= thr : d.occupied >= 0.9;
+    };
+    const guardTripped = (d = effectiveData()) => {
+      const thr = thresholdFraction();
+      return thr !== null && d.occupied !== null && d.occupied >= thr;
+    };
+
+    const renderState = () => {
+      const d = effectiveData();
+      return {
+        isDark: !['crystal', 'alabaster'].includes(document.body.dataset.prismPalette),
+        accentTone: cfg.accentTone, palette: cfg.palette, lightPreset: cfg.lightPreset,
+        hoveredSlice: hover,
+        camp: 'gemini',
+        fill: d.occupied || 0, ratios: d.ratios, maxTokens: d.capacity,
+        empty: d.occupied === null || d.occupied === 0,
+        noScale: d.capacity === null, critical: caution(d),
+        streaming: d.running && canAnimate(), motion: canAnimate() ? document.body.dataset.prismMotion : 'off',
+      };
+    };
+
+    function targetKindFor(chip) {
+      const key = chip?.dataset?.card || '';
+      return cfg.telemetrySpeedCard === true && (key === 'speed' || key === 'ttft') ? 'speed' : 'main';
+    }
+
+    function currentPanelEl() {
+      return activePanel === 'speed' ? speedPanel : activePanel === 'main' ? panel : null;
+    }
+
+    function findComposerRow() {
+      const card = root.closest('[data-composer-card]');
+      if (!card) return null;
+      return [...card.children].find(el => el.contains(root)) || null;
+    }
+
+    function applyShedLevel(level) {
+      shedLevel = level;
+      const shed = new Set(SHED_ORDER.slice(0, level));
+      for (const [k, el] of Object.entries(chips)) {
+        if (k === 'context') continue;
+        el.toggleAttribute('data-prism-shed', shed.has(k));
+      }
+      ctxLbl.toggleAttribute('data-prism-shed', shed.has('ctxLabel'));
+      ctxVal.toggleAttribute('data-prism-shed', shed.has('ctxPct'));
+      root.dataset.prismVialTier = String(level);
+    }
+
+    function estimateWidthFor(level) {
+      const shed = new Set(SHED_ORDER.slice(0, level));
+      let total = 0;
+      let visibleCount = 0;
+      for (const [k, el] of Object.entries(chips)) {
+        if (el.hidden) continue;
+        if (k !== 'context' && shed.has(k)) continue;
+        let w = chipWidths.get(k) || DEFAULT_WIDTHS[k] || 50;
+        if (k === 'context') {
+          if (shed.has('ctxPct')) w = 24;
+          else if (shed.has('ctxLabel')) w = 42;
+        }
+        total += w;
+        visibleCount += 1;
+      }
+      if (visibleCount > 1) total += (visibleCount - 1) * 7;
+      return total;
+    }
+
+    // Measure remaining single-line width in DSH's composer toolbar row and
+    // progressively shed lower-priority chips BEFORE the row can wrap to a
+    // second line or inflate [data-composer-card]'s height.
+    function fitComposerRow() {
+      fitId = 0;
+      if (root.hidden || !root.isConnected) return;
+      const row = findComposerRow();
+      if (!row) return;
+      if (row !== observedRow) {
+        rowResize.disconnect();
+        observedRow = row;
+        rowResize.observe(row);
+      }
+      // Snapshot actual rendered widths of currently visible chips
+      for (const [k, el] of Object.entries(chips)) {
+        if (!el.hidden && !el.hasAttribute('data-prism-shed')) {
+          const w = el.getBoundingClientRect().width;
+          if (w > 8 && !(k === 'context' && (ctxLbl.hasAttribute('data-prism-shed') || ctxVal.hasAttribute('data-prism-shed')))) {
+            chipWidths.set(k, w);
+          }
+        }
+      }
+      const rowRect = row.getBoundingClientRect();
+      if (rowRect.width <= 0) return;
+      const rowStyle = getComputedStyle(row);
+      const padL = parseFloat(rowStyle.paddingLeft) || 0;
+      const padR = parseFloat(rowStyle.paddingRight) || 0;
+      const rowGap = parseFloat(rowStyle.columnGap || rowStyle.gap) || 12;
+      const available = rowRect.width - padL - padR;
+
+      const trailing = [...row.children].find(el => el.contains(root));
+      if (!trailing) return;
+      let otherRowW = 0;
+      for (const child of row.children) {
+        if (child === trailing) continue;
+        const cw = child.getBoundingClientRect().width;
+        if (cw > 0) otherRowW += cw + rowGap;
+      }
+      const hostWrap = root.closest('.prism-vial-host') || root;
+      const myW = hostWrap.getBoundingClientRect().width;
+      const trailW = trailing.getBoundingClientRect().width;
+      // Subtract our own width (+ one standardControls gap) so otherTrailW is invariant to shedLevel
+      let otherTrailW = Math.max(0, trailW - myW - (myW > 0 ? 12 : 0));
+      // Account for DSH's observeControlRow model-compact collapse so telemetry sheds
+      // before forcing the model pill to lose its text label.
+      const modelBtn = row.querySelector('[data-slot="conversation.input.model"] button, button[data-prism-model-pill]');
+      const curModelW = modelBtn ? modelBtn.getBoundingClientRect().width : 0;
+      if (!row.hasAttribute('data-model-compact') && curModelW > 56) {
+        expandedModelW = curModelW;
+      } else if (row.hasAttribute('data-model-compact') && curModelW > 0) {
+        const targetModelW = Math.max(expandedModelW || 170, curModelW);
+        otherTrailW += Math.max(0, targetModelW - curModelW);
+      }
+      const budget = Math.floor(available - otherRowW - otherTrailW - 14);
+
+      let next = shedLevel;
+      while (next < SHED_ORDER.length && estimateWidthFor(next) > budget) next += 1;
+      while (next > 0 && estimateWidthFor(next - 1) <= budget - 16) next -= 1;
+      if (next !== shedLevel) applyShedLevel(next);
+    }
+
+    function scheduleFit() {
+      if (!fitId && root.isConnected) fitId = window.requestAnimationFrame(fitComposerRow);
+    }
+
+    const rowResize = new ResizeObserver(scheduleFit);
+
     function scheduleLayout() {
-      if (!open || layoutId) return;
+      const pop = currentPanelEl();
+      if (!pop || layoutId) return;
       layoutId = window.requestAnimationFrame(() => {
         layoutId = 0;
-        const anchor = trigger.getBoundingClientRect();
-        const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
-        const panelWidth = panel.getBoundingClientRect().width;
+        const p = currentPanelEl();
+        if (!p) return;
+        const anchorEl = (activeTrigger && activeTrigger.isConnected && !activeTrigger.hidden) ? activeTrigger : barEl;
+        const anchor = anchorEl.getBoundingClientRect();
         if (anchor.width === 0) return close();
-        const height = panel.getBoundingClientRect().height;
-        panel.removeAttribute('data-model-inline');
-
-        // Center cleanly over the telemetry bar / composer card, and anchor ABOVE
-        // the composer card so the vial never covers the input textarea or skews left.
-        const composerCard = root.closest('[data-composer-seat], [data-conversation-content]')
-          ?.querySelector('[data-composer-card]');
+        const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+        const panelWidth = p.getBoundingClientRect().width;
+        const height = p.getBoundingClientRect().height;
+        const composerCard = root.closest('[data-composer-card]');
         const cardRect = composerCard?.getBoundingClientRect();
-        const refCenter = cardRect && cardRect.width > 0
-          ? cardRect.left + cardRect.width / 2
-          : anchor.left + anchor.width / 2;
-        const left = clamp(refCenter - panelWidth / 2, 12, window.innerWidth - panelWidth - 12);
+
+        // Anchor right-aligned to the telemetry bar (matching upstream capsule-skin
+        // `right: 0; bottom: calc(100% + 10px)`), rising cleanly above [data-composer-card].
+        const barRect = barEl.getBoundingClientRect();
+        const desiredRight = barRect.width > 0 ? barRect.right : anchor.right;
+        const left = clamp(desiredRight - panelWidth, 12, window.innerWidth - panelWidth - 12);
         const preferredTop = cardRect && cardRect.height > 0
           ? cardRect.top - height - 10
           : anchor.top - height - 10;
-        const fallbackTop = anchor.top - height - 8;
         const top = preferredTop >= 12
           ? preferredTop
-          : (fallbackTop >= 12 ? fallbackTop : clamp(anchor.bottom + 8, 12, window.innerHeight - height - 12));
-        panel.style.left = Math.round(left) + 'px';
-        panel.style.top = Math.round(top) + 'px';
+          : clamp(anchor.bottom + 8, 12, window.innerHeight - height - 12);
+        p.style.left = Math.round(left) + 'px';
+        p.style.top = Math.round(top) + 'px';
       });
     }
 
     function wake() {
-      if (open && !document.hidden && !frameId) frameId = window.requestAnimationFrame(tick);
+      if (activePanel === 'main' && !document.hidden && !frameId) frameId = window.requestAnimationFrame(tick);
     }
 
     function tick(time) {
       frameId = 0;
-      if (!open || !instance || document.hidden) return;
+      if (activePanel !== 'main' || !instance || document.hidden) return;
       const moving = canAnimate();
-      if (moving && data.running && data.occupied > 0 && time >= nextDrop) {
+      const d = effectiveData();
+      if (moving && d.running && d.occupied > 0 && time >= nextDrop) {
         nextDrop = time + 870;
         instance.spawnDroplet();
       }
@@ -266,7 +537,7 @@
     }
 
     function mountCanvas() {
-      if (!open || instance || displayMode() !== 'physical') return;
+      if (activePanel !== 'main' || instance || displayMode() !== 'physical') return;
       const core = window.__agVialCore;
       if (!core?.mountPhysicalWaterVial) return;
       const canvas = node('canvas', 'prism-vial-canvas');
@@ -274,129 +545,257 @@
       canvas.setAttribute('aria-label', translate('实体光学水试管', 'Physical optical vial'));
       canvas.title = translate('轻点试管，拨动水波', 'Tap the vial to stir the liquid');
       canvasSeat.append(canvas);
+      const d = effectiveData();
       instance = core.mountPhysicalWaterVial(canvas, {
-        doc: document, win: window, fill: data.occupied ?? 0, getState: renderState, onWake: wake,
+        doc: document, win: window, fill: d.occupied ?? 0, getState: renderState, onWake: wake,
       });
       canvasSeat.dataset.renderer = instance.getDebugState().rendererMode;
       wake();
     }
 
+    function setWarnAttr(el, fraction) {
+      if (fraction === null) { el.removeAttribute('data-warn'); return; }
+      if (fraction <= 0.15) el.dataset.warn = '2';
+      else if (fraction <= 0.35) el.dataset.warn = '1';
+      else el.removeAttribute('data-warn');
+    }
+
     function draw() {
+      const d = effectiveData();
       const physical = displayMode() === 'physical';
-      const critical = caution();
+      const critical = caution(d);
       const telemetryOff = cfg.telemetryModule === 'off';
-      const inPlace = isHeroFallback ? isHeroScreen() : isActiveConversation();
-      root.hidden = (displayMode() === 'off' && telemetryOff) || !inPlace;
+
+      const mSet = parseMetrics(cfg);
+      const q5 = count(quotaReadings?.fiveHour?.remainingPercent);
+      const qW = count(quotaReadings?.weekly?.remainingPercent);
+
+      // Upstream-exact quota visibility:
+      // - `auto` picks the single primary quota in `compact` mode (or both in `both` mode)
+      // - explicit `five` / `week` overrides `auto`
+      const explicitQuota = !mSet.has('auto') || (mSet.has('five') && mSet.has('week'));
+      let showFive = false;
+      let showWeek = false;
+      if (!telemetryOff) {
+        if (explicitQuota) {
+          showFive = mSet.has('five');
+          showWeek = mSet.has('week');
+        } else if (cfg.telemetryQuotaMode === 'both') {
+          showFive = true;
+          showWeek = true;
+        } else {
+          // compact + auto: single primary quota
+          if (mSet.has('week') && !mSet.has('five')) {
+            showWeek = true;
+          } else if (q5 !== null && qW !== null) {
+            if (qW < q5) showWeek = true;
+            else showFive = true;
+          } else if (qW !== null && q5 === null) {
+            showWeek = true;
+          } else {
+            showFive = true;
+          }
+        }
+      }
+
+      const showSpeed = !telemetryOff && mSet.has('speed');
+      const showTtft = !telemetryOff && mSet.has('ttft');
+      const showTokens = !telemetryOff && mSet.has('tokens');
+      const showCache = !telemetryOff && mSet.has('cache');
+      const showContext = !telemetryOff && displayMode() !== 'off' && mSet.has('context');
+      const anyVisible = showFive || showWeek || showSpeed || showTtft || showTokens || showCache || showContext;
+
+      root.hidden = telemetryOff || !anyVisible;
       root.dataset.vialMode = physical ? 'vial' : 'bar';
       root.dataset.warn = String(critical);
-      if (root.hidden && open) close();
-      root.dataset.vialAvailable = String(data.occupied !== null);
-      const text = percentage();
-      triggerText.textContent = 'Ctx ' + text;
+      root.dataset.vialAvailable = String(d.occupied !== null);
+      if (root.hidden && activePanel) close();
 
-      const requestedSet = new Set(
-        (cfg.telemetryMetrics || 'auto,speed,cache,context').split(',').map(s => s.trim()).filter(Boolean),
-      );
-      const showAllAuto = requestedSet.has('auto') || requestedSet.size === 0;
-      const showFive = !telemetryOff && (showAllAuto || requestedSet.has('five'));
-      const showWeek = !telemetryOff && (showAllAuto || requestedSet.has('week') || cfg.telemetryQuotaMode === 'both');
-      const showSpeed = !telemetryOff && (showAllAuto || requestedSet.has('speed'));
-      const showCache = !telemetryOff && (showAllAuto || requestedSet.has('cache'));
-      const showTtft = !telemetryOff && requestedSet.has('ttft');
-      const showContext = displayMode() !== 'off' && (showAllAuto || requestedSet.has('context'));
-
-      const fiveLabel = translate('5h', '5h');
-      const weeklyLabel = translate('周', 'Wk');
       const quotaHint = translate('仅 Our Free Model 订阅账号提供 5h/周额度，普通模型无此限额', '5h/weekly quotas apply to Our Free Model subscriptions');
-      const windows = [[fiveLabel, quotaReadings?.fiveHour, five, showFive], [weeklyLabel, quotaReadings?.weekly, weekly, showWeek]];
-      windows.forEach(([label, details, control, shown], index) => {
-        const value = count(details?.remainingPercent);
-        const reading = value !== null && value <= 100 ? Math.round(value) + '%' : '—';
-        control.textContent = label + ' ' + reading;
-        control.hidden = !shown;
-        control.title = reading === '—' ? quotaHint : translate('本机缓存额度余量', 'Remaining quota from the local cache');
-        quotaWindows[index].textContent = index === 0 ? translate('5 小时', '5 hours') : translate('周', 'Week');
-        quotaWindows[index].nextElementSibling.textContent = reading;
-      });
-      trigger.setAttribute('aria-label', `${translate('用量和上下文试管', 'Usage and context vial')} ${five.textContent} ${weekly.textContent} Ctx ${text}`);
+      const fiveReading = q5 !== null && q5 <= 100 ? Math.round(q5) + '%' : '—';
+      const weekReading = qW !== null && qW <= 100 ? Math.round(qW) + '%' : '—';
 
-      const quick = [];
-      if (showSpeed) quick.push(data.tps === null ? '— t/s' : format(data.tps) + ' t/s');
-      if (showTtft) quick.push(data.ttft === null ? 'TTFT —' : (data.ttft / 1000).toFixed(2) + 's');
-      if (showCache) quick.push(translate('缓存', 'Cache') + ' ' + (data.cache === null ? '—' : (data.cache * 100).toFixed(0) + '%'));
-      liveReadout.textContent = quick.join(' · ');
-      liveReadout.hidden = !quick.length;
-      liveReadout.title = isHeroFallback
-        ? translate('本机历史均值 · 发送消息后切换为当前会话实时读数', 'Local historical average · switches to live session metrics after sending')
-        : translate('当前会话实时生成速度与缓存命中率', 'Live session decode speed and cache hit rate');
-      divider.hidden = (!showFive && !showWeek) || (!quick.length && !showContext);
-      ctxReadout.hidden = !showContext;
+      fiveLbl.textContent = translate('5h', '5h');
+      fiveVal.textContent = fiveReading;
+      fiveChip.hidden = !showFive;
+      fiveChip.title = fiveReading === '—' ? quotaHint : translate('5 小时额度余量', '5-hour quota remaining');
+      setWarnAttr(fiveChip, q5 !== null ? q5 / 100 : null);
+
+      weekLbl.textContent = translate('周', 'Wk');
+      weekVal.textContent = weekReading;
+      weekChip.hidden = !showWeek;
+      weekChip.title = weekReading === '—' ? quotaHint : translate('周额度余量', 'Weekly quota remaining');
+      setWarnAttr(weekChip, qW !== null ? qW / 100 : null);
+
+      quotaWindows[0].textContent = translate('5 小时', '5 hours');
+      quotaWindows[0].nextElementSibling.textContent = fiveReading;
+      quotaWindows[1].textContent = translate('周', 'Week');
+      quotaWindows[1].nextElementSibling.textContent = weekReading;
+
+      const summaryNote = d.isSummary
+        ? translate('本机历史均值 · 发送消息后切换为当前会话实时读数', 'Local average · switches to live metrics once chatting')
+        : '';
+
+      speedVal.textContent = d.tps === null ? '—' : format(d.tps);
+      speedUnit.textContent = 't/s';
+      speedChip.hidden = !showSpeed;
+      speedChip.title = summaryNote || translate('当前会话生成速度', 'Live session decode speed');
+
+      ttftLbl.textContent = 'TTFT';
+      ttftVal.textContent = d.ttft === null ? '—' : (d.ttft / 1000).toFixed(2) + 's';
+      ttftChip.hidden = !showTtft;
+      ttftChip.title = summaryNote || translate('首字响应延迟', 'Time to first token');
+
+      tokVal.textContent = d.total === null ? '—' : format(d.total);
+      tokUnit.textContent = 'tok';
+      tokChip.hidden = !showTokens;
+      tokChip.title = summaryNote || translate('累计 Token 用量', 'Total session tokens');
+
+      cacheLbl.textContent = translate('缓存', 'Cache');
+      cacheVal.textContent = d.cache === null ? '—' : Math.round(d.cache * 100) + '%';
+      cacheChip.hidden = !showCache;
+      cacheChip.title = summaryNote || translate('Prompt 缓存命中率', 'Prompt cache hit rate');
+
+      const pct = percentage(d);
+      ctxLbl.textContent = 'Ctx';
+      ctxVal.textContent = pct;
+      ctxChip.hidden = !showContext;
+      ctxChip.dataset.warn = critical ? '2' : '';
+      ctxChip.title = translate('上下文窗口占用 · 点击查看实体试管', 'Context occupancy · click for physical vial');
       gauge.toggleAttribute('hidden', !physical);
-      bar.hidden = physical;
-      barFill.style.width = (data.occupied || 0) * 100 + '%';
+      minibar.hidden = physical;
+      barFill.style.width = (d.occupied || 0) * 100 + '%';
       const arc = gauge.lastChild;
       arc.setAttribute('stroke-dasharray', String(arcLength));
-      arc.setAttribute('stroke-dashoffset', String(arcLength * (1 - (data.occupied || 0))));
-      arc.style.opacity = data.occupied > 0 ? '1' : '0';
-      if (!open) return;
+      arc.setAttribute('stroke-dashoffset', String(arcLength * (1 - (d.occupied || 0))));
+      arc.style.opacity = d.occupied > 0 ? '1' : '0';
+
+      barEl.setAttribute('aria-label', `${translate('用量与上下文遥测', 'Usage and context telemetry')} ${fiveReading} ${weekReading} Ctx ${pct}`);
+      const metricSig = `${showFive}${showWeek}${showSpeed}${showTtft}${showTokens}${showCache}${showContext}${physical}`;
+      if (metricSig !== lastMetricSig) {
+        lastMetricSig = metricSig;
+        if (shedLevel > 0) applyShedLevel(0);
+      }
+      scheduleFit();
+
+      if (!activePanel) return;
+
+      if (activePanel === 'speed') {
+        speedTitle.textContent = translate('吞吐速率', 'Throughput');
+        speedSource.textContent = d.isSummary ? translate('本机均值', 'Local avg') : translate('本机会话', 'Local session');
+        const map = {
+          speed: [translate('生成速度', 'Decode rate'), d.tps === null ? '—' : format(d.tps) + ' tok/s'],
+          ttft: [translate('首字延迟', 'First token'), d.ttft === null ? '—' : (d.ttft / 1000).toFixed(2) + ' s'],
+          cache: [translate('缓存命中', 'Cache hit'), d.cache === null ? '—' : (d.cache * 100).toFixed(1) + '%'],
+          tokens: [translate('累计 Token', 'Session tokens'), d.total === null ? '—' : format(d.total)],
+        };
+        for (const r of speedRows) {
+          r.dt.textContent = map[r.key][0];
+          r.dd.textContent = map[r.key][1];
+        }
+        scheduleLayout();
+        return;
+      }
+
+      // Main Context Vial popover
+      const showCtxBlock = displayMode() !== 'off';
       panel.dataset.vialMode = physical ? 'vial' : 'bar';
       panel.dataset.warn = String(critical);
       column.hidden = !physical;
-      track.hidden = physical || data.occupied === null;
+      contextCard.hidden = !showCtxBlock;
+      track.hidden = physical || d.occupied === null;
       if (physical) mountCanvas();
       else if (instance) destroyCanvas();
-      capacityText.textContent = format(data.capacity);
-      pctText.textContent = text;
-      rate.textContent = data.tps === null ? '— t/s' : format(data.tps) + ' t/s';
+
+      capacityText.textContent = format(d.capacity);
+      pctText.textContent = pct;
+      rate.textContent = d.tps === null ? '— t/s' : format(d.tps) + ' t/s';
       title.textContent = translate('上下文用量', 'Context usage');
-      statusLabel.textContent = isHeroFallback ? translate('新会话就绪', 'Ready') : translate('本机会话', 'Local session');
+      statusLabel.textContent = d.isSummary ? translate('本机均值', 'Local avg') : translate('本机会话', 'Local session');
       mode.textContent = physical ? translate('试管', 'Vial') : translate('长条', 'Bar');
       mode.setAttribute('aria-label', physical ? translate('切换为极简长条', 'Switch to compact bar')
         : translate('切换为实体试管', 'Switch to physical vial'));
       contextLabel.textContent = physical ? translate('深海电离光谱', 'Ion spectrum') : translate('上下文用量', 'Context usage');
-      contextReading.textContent = data.occupied === null ? '—'
-        : (data.estimated ? '≈ ' : '') + format(data.used) + ' / ' + format(data.capacity) + ' · ' + text;
+      contextReading.textContent = d.occupied === null ? '—'
+        : (d.estimated ? '≈ ' : '') + format(d.used) + ' / ' + format(d.capacity) + ' · ' + pct;
+
       const layerLabels = [
         translate('系统规则', 'System'), translate('对话轮次', 'Conversation'), translate('工具与子代理', 'Tools and subagents'),
       ];
       rows.forEach(({ label, output }, index) => {
         label.textContent = layerLabels[index];
-        output.textContent = data.layers[index] === null ? '—' : '≈ ' + format(data.layers[index]);
+        output.textContent = d.layers[index] === null ? '—' : '≈ ' + format(d.layers[index]);
       });
-      const shownRatios = sum(...data.ratios) > 0 ? data.ratios : [0, data.occupied || 0, 0];
+      const shownRatios = sum(...d.ratios) > 0 ? d.ratios : [0, d.occupied || 0, 0];
       shownRatios.forEach((part, index) => { layerFills[index].style.width = part * 100 + '%'; });
-      const projected = {
-        speed: [translate('生成速度', 'Decode rate'), data.tps === null ? null : format(data.tps) + ' t/s'],
-        ttft: [translate('首字延迟', 'First token'), data.ttft === null ? null : (data.ttft / 1000).toFixed(2) + ' s'],
-        cache: [translate('缓存命中', 'Cache hit'), data.cache === null ? null : (data.cache * 100).toFixed(1) + '%'],
-        tokens: [translate('会话 Token', 'Session tokens'), data.total === null ? null : format(data.total)],
-      };
-      const requested = (cfg.telemetryMetrics || 'speed,ttft,cache,tokens').split(',');
-      const keys = [...new Set(requested.flatMap(key => key === 'auto' ? ['speed', 'ttft', 'cache', 'tokens'] : [key]))];
-      const cards = cfg.telemetryModule === 'off' ? [] : keys.filter(key => projected[key] && projected[key][1] !== null);
-      perf.hidden = !cards.length;
-      perf.replaceChildren(...cards.map(key => {
-        const [label, output] = projected[key];
+
+      const projected = [
+        ['speed', translate('生成速度', 'Decode rate'), d.tps === null ? '—' : format(d.tps) + ' t/s'],
+        ['ttft', translate('首字延迟', 'First token'), d.ttft === null ? '—' : (d.ttft / 1000).toFixed(2) + ' s'],
+        ['cache', translate('缓存命中', 'Cache hit'), d.cache === null ? '—' : (d.cache * 100).toFixed(1) + '%'],
+        ['tokens', translate('会话 Token', 'Session tokens'), d.total === null ? '—' : format(d.total)],
+      ];
+      perf.hidden = false;
+      perf.replaceChildren(...projected.map(([, label, output]) => {
         const cell = node('div', 'prism-vial-metric');
         cell.append(node('dt', '', label), node('dd', '', output));
         return cell;
       }));
-      const hasReadings = data.occupied !== null || data.layers.some(value => value !== null && value > 0);
-      unavailable.hidden = hasReadings;
-      unavailable.textContent = translate('等待 DSH 返回此会话的上下文用量。', 'Waiting for DSH to report this session’s context usage.');
-      warning.hidden = !(critical && cfg.contextGuard === 'on');
-      warning.textContent = translate('上下文达到设定阈值。可使用 /compact 压缩。', 'Context reached the configured threshold. Use /compact to condense it.');
+
+      // Apply telemetryCardOrder (ctx / perf / quota) live!
+      const order = parseCardOrder(cfg.telemetryCardOrder);
+      const blocks = { ctx: contextCard, perf, quota };
+      let seenVisible = false;
+      order.forEach((id, idx) => {
+        const el = blocks[id];
+        if (!el) return;
+        el.style.order = String(idx + 1);
+        if (el.hidden) {
+          el.removeAttribute('data-sep');
+        } else {
+          if (seenVisible) el.dataset.sep = '1';
+          else el.removeAttribute('data-sep');
+          seenVisible = true;
+        }
+      });
+
+      const hasReadings = d.occupied !== null || d.layers.some(value => value !== null && value > 0);
+      unavailable.hidden = !showCtxBlock || hasReadings;
+      unavailable.textContent = d.isSummary
+        ? translate('新会话尚无上下文读数，发送首条消息后实时显示。', 'No context yet — live readings appear after your first message.')
+        : translate('等待 DSH 返回此会话的上下文用量。', 'Waiting for DSH to report this session’s context usage.');
+
+      const tripped = guardTripped(d);
+      warning.hidden = !tripped;
+      warningText.textContent = translate(
+        `上下文已达 ${cfg.compactThreshold || 85}% 阈值，建议压缩上下文。`,
+        `Context reached ${cfg.compactThreshold || 85}%. Consider compacting.`,
+      );
       instance?.wake();
       scheduleLayout();
     }
 
-    function show() {
+    function syncExpanded() {
+      for (const ch of allChips) {
+        const isThis = Boolean(activePanel && activeTrigger === ch);
+        ch.setAttribute('aria-expanded', String(isThis));
+        if (isThis) ch.setAttribute('aria-controls', activePanel === 'speed' ? speedPanel.id : panel.id);
+        else ch.removeAttribute('aria-controls');
+      }
+    }
+
+    function show(kind, triggerEl) {
       window.clearTimeout(hoverTimer);
-      if (open || root.hidden) return;
-      open = true;
-      trigger.setAttribute('aria-expanded', 'true');
-      (modelPanel instanceof HTMLDialogElement ? modelPanel : document.body).append(panel);
-      panel.toggleAttribute('data-model-linked', Boolean(modelPanel));
+      if (root.hidden) return;
+      if (activePanel && activePanel !== kind) {
+        destroyCanvas();
+        currentPanelEl()?.remove();
+      }
+      activePanel = kind;
+      activeTrigger = triggerEl || barEl;
+      const targetEl = currentPanelEl();
+      if (targetEl.parentElement !== document.body) document.body.append(targetEl);
+      syncExpanded();
       draw();
       scheduleLayout();
       requestQuota();
@@ -416,99 +815,92 @@
 
     function close(focus = false) {
       window.clearTimeout(hoverTimer);
-      if (!open) return;
-      open = false;
+      if (!activePanel) return;
+      const lastTrig = activeTrigger;
+      activePanel = null;
+      activeTrigger = null;
       pinned = false;
-      openedForModel = false;
       overPanel = false;
       drag = null;
       window.clearTimeout(leaveTimer);
-      trigger.setAttribute('aria-expanded', 'false');
+      syncExpanded();
       window.cancelAnimationFrame(layoutId);
       layoutId = 0;
       destroyCanvas();
       panel.remove();
-      if (focus) trigger.focus();
+      speedPanel.remove();
+      if (focus && lastTrig?.isConnected) lastTrig.focus();
     }
 
     function closeIfLeft() {
       window.clearTimeout(leaveTimer);
       leaveTimer = window.setTimeout(() => {
-        if (!pinned && !overTrigger && !overPanel && !modelPanel && !panel.contains(document.activeElement)) close();
+        const pop = currentPanelEl();
+        if (!pinned && !overTrigger && !overPanel && !pop?.contains(document.activeElement)) close();
       }, 220);
     }
 
-    function setModelPanel(next) {
-      if (modelPanel === next) return;
-      pickerResize.disconnect();
-      modelPanel = next;
-      if (next && !root.hidden) {
-        if (next.classList.contains('prism-dsh-models')) {
-          for (const child of next.querySelectorAll('.prism-dsh-models-filter,.prism-dsh-models-chassis')) pickerResize.observe(child);
-          pickerResize.observe(panel);
-        }
-        if (open) {
-          const host = next instanceof HTMLDialogElement ? next : document.body;
-          if (panel.parentElement !== host) host.append(panel);
-          panel.setAttribute('data-model-linked', '');
-          scheduleLayout();
-        } else {
-          openedForModel = true;
-          show();
-        }
-      } else if (open) {
-        if (openedForModel) {
-          close();
+    for (const chip of allChips) {
+      chip.addEventListener('pointerenter', event => {
+        if (event.pointerType === 'touch') return;
+        overTrigger = true;
+        window.clearTimeout(leaveTimer);
+        window.clearTimeout(hoverTimer);
+        const kind = targetKindFor(chip);
+        if (activePanel === kind) {
+          activeTrigger = chip;
+          syncExpanded();
           return;
         }
-        panel.removeAttribute('data-model-linked');
-        panel.removeAttribute('data-model-inline');
-        if (panel.parentElement !== document.body) document.body.append(panel);
-        scheduleLayout();
+        if (!pinned) hoverTimer = window.setTimeout(() => show(kind, chip), 180);
+      }, { signal });
+
+      chip.addEventListener('pointerleave', () => {
+        overTrigger = false;
+        window.clearTimeout(hoverTimer);
         closeIfLeft();
-      }
+      }, { signal });
+
+      chip.addEventListener('click', event => {
+        event.stopPropagation();
+        const kind = targetKindFor(chip);
+        if (pinned && activePanel === kind) {
+          close();
+        } else {
+          pinned = true;
+          show(kind, chip);
+          if (event.detail === 0 && kind === 'main' && !mode.hidden) mode.focus();
+        }
+      }, { signal });
     }
 
-    trigger.addEventListener('pointerenter', event => {
-      if (event.pointerType === 'touch') return;
-      overTrigger = true;
-      window.clearTimeout(leaveTimer);
-      window.clearTimeout(hoverTimer);
-      if (!open) hoverTimer = window.setTimeout(show, 180);
-    }, { signal });
-    trigger.addEventListener('pointerleave', () => {
-      overTrigger = false;
-      window.clearTimeout(hoverTimer);
-      closeIfLeft();
-    }, { signal });
-    panel.addEventListener('pointerenter', () => { overPanel = true; window.clearTimeout(leaveTimer); }, { signal });
-    panel.addEventListener('pointerleave', () => { overPanel = false; closeIfLeft(); }, { signal });
-    panel.addEventListener('pointerdown', () => { if (!modelPanel) pinned = true; }, { signal });
-    panel.addEventListener('focusout', closeIfLeft, { signal });
+    for (const pop of [panel, speedPanel]) {
+      pop.addEventListener('pointerenter', () => { overPanel = true; window.clearTimeout(leaveTimer); }, { signal });
+      pop.addEventListener('pointerleave', () => { overPanel = false; closeIfLeft(); }, { signal });
+      pop.addEventListener('pointerdown', () => { pinned = true; }, { signal });
+      pop.addEventListener('focusout', closeIfLeft, { signal });
+    }
 
-    trigger.addEventListener('click', event => {
-      if (pinned) close();
-      else {
-        pinned = true;
-        show();
-        if (event.detail === 0 && !mode.hidden) mode.focus();
-      }
-    }, { signal });
     mode.addEventListener('click', () => void setConfig?.({ contextVialMode: displayMode() === 'physical' ? 'compact' : 'physical' }), { signal });
+    compactBtn.addEventListener('click', () => {
+      if (insertCompactCommand(root)) close();
+    }, { signal });
+
     document.addEventListener('pointerdown', event => {
-      if (open && !root.contains(event.target) && !panel.contains(event.target) && !modelPanel?.contains(event.target)) close();
+      const pop = currentPanelEl();
+      if (activePanel && !root.contains(event.target) && !pop?.contains(event.target)) close();
     }, { capture: true, signal });
     document.addEventListener('keydown', event => {
-      if (!open || event.key !== 'Escape') return;
-      if (modelPanel && !panel.contains(event.target)) return;
+      if (!activePanel || event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      close(!modelPanel);
+      close(true);
     }, { capture: true, signal });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); }, { signal });
     window.addEventListener('scroll', scheduleLayout, { capture: true, passive: true, signal });
-    window.addEventListener('resize', scheduleLayout, { signal });
+    window.addEventListener('resize', () => { scheduleFit(); scheduleLayout(); }, { signal });
     reduceMotion.addEventListener('change', () => { instance?.wake(); }, { signal });
+
     for (const [index, { row }] of rows.entries()) {
       row.addEventListener('pointerenter', () => { hover = index; instance?.wake(); }, { signal });
       row.addEventListener('pointerleave', () => { hover = -1; instance?.wake(); }, { signal });
@@ -531,25 +923,12 @@
 
     draw();
     return {
-      root, setModelPanel,
-      setHeroMode(flag) { isHeroFallback = Boolean(flag); draw(); },
-      setHeroSummary(summary) {
-        if (!isHeroFallback || !summary) return;
-        data = {
-          ...data,
-          tps: Number.isFinite(summary.avgTps) ? summary.avgTps : null,
-          ttft: Number.isFinite(summary.avgTtftMs) ? summary.avgTtftMs : null,
-          cache: Number.isFinite(summary.cacheHitRate) ? summary.cacheHitRate : null,
-          total: Number.isFinite(summary.totalTokens) ? summary.totalTokens : null,
-        };
+      root,
+      syncConfig() {
+        const wasHidden = root.hidden;
         cfg = getConfig();
         draw();
-      },
-      syncPhase() {
-        const hidden = root.hidden;
-        cfg = getConfig();
-        draw();
-        if (hidden && !root.hidden) requestQuota();
+        if (wasHidden && !root.hidden) requestQuota();
       },
       update(snapshot) {
         data = readData(snapshot);
@@ -564,74 +943,46 @@
         draw();
         if (changed) requestQuota();
       },
-      dispose() { ++quotaRequest; close(); window.clearTimeout(leaveTimer); controller.abort(); appearance.disconnect(); pickerResize.disconnect(); root.remove(); },
+      dispose() {
+        ++quotaRequest;
+        close();
+        window.clearTimeout(leaveTimer);
+        window.cancelAnimationFrame(fitId);
+        controller.abort();
+        appearance.disconnect();
+        rowResize.disconnect();
+        root.remove();
+      },
     };
   }
 
   function register(ctx, React, getConfig, subscribe, setConfig) {
     const liveViews = new Set();
     const noop = () => false;
-    let linkedView;
-    let explicitPicker;
-    let pending = 0;
-
-    // Model selector / 3D keyboard remain clean and independent; the vial opens
-    // directly above the composer when the user hovers or clicks the telemetry bar.
     function setModelPicker() {}
     syncModelPicker = setModelPicker;
 
-    let heroHost = null;
-    let heroView = null;
-    let heroSummary = null;
-    let heroFetchAt = 0;
-
-    function refreshHeroSummary() {
-      if (Date.now() - heroFetchAt < 15000 && heroSummary) {
-        heroView?.setHeroSummary(heroSummary);
-        return;
-      }
-      heroFetchAt = Date.now();
+    let usageSummary = null;
+    let usageFetchAt = 0;
+    function refreshUsageSummary() {
+      if (Date.now() - usageFetchAt < 15000 && usageSummary) return;
+      usageFetchAt = Date.now();
       void fetch(new URL('api/obsidian-prism/usage', document.baseURI))
         .then(r => (r.ok ? r.json() : null))
         .then(json => {
           if (json?.ok) {
-            heroSummary = json;
-            heroView?.setHeroSummary(json);
+            usageSummary = json;
+            for (const view of liveViews) view.syncConfig();
           }
         })
         .catch(() => {});
     }
 
-    function syncHeroSeat() {
-      pending = 0;
-      const cfg = getConfig();
-      const heroDock = document.querySelector('[data-conversation-content][data-content-phase="hero"] [data-composer-dock]');
-      const disabled = cfg.telemetryModule === 'off' && cfg.contextVialMode === 'off';
-      if (!heroDock || disabled) {
-        heroView?.dispose();
-        heroView = null;
-        heroHost?.remove();
-        heroHost = null;
-        return;
-      }
-      if (!heroHost || !heroHost.isConnected || heroHost.previousElementSibling !== heroDock) {
-        heroView?.dispose();
-        heroHost?.remove();
-        heroHost = node('div', 'prism-vial-hero-dock');
-        heroHost.dataset.prismVialHost = 'hero';
-        heroDock.after(heroHost);
-        heroView = mount(heroHost, getConfig, setConfig);
-        heroView.setHeroMode(true);
-        refreshHeroSummary();
-      } else {
-        heroView?.syncPhase();
-        refreshHeroSummary();
-      }
+    function syncAll() {
+      for (const view of liveViews) view.syncConfig();
     }
 
-    function scheduleSyncHero() {
-      if (!pending) pending = window.requestAnimationFrame(syncHeroSeat);
-    }
+    window.__agPrismTelemetry = { sync: syncAll };
 
     function ProjectionSeat(props) {
       const ref = React.useRef(null);
@@ -646,12 +997,11 @@
       const modelSelection = props.useProjection('modelSelection');
       React.useLayoutEffect(() => {
         if (!ref.current) return;
-        const current = mount(ref.current, getConfig, setConfig);
+        const current = mount(ref.current, getConfig, setConfig, () => usageSummary);
         view.current = current;
         liveViews.add(current);
-        scheduleSyncHero();
+        refreshUsageSummary();
         return () => {
-          if (linkedView === current) linkedView = null;
           current.dispose();
           liveViews.delete(current);
           view.current = null;
@@ -659,47 +1009,37 @@
       }, []);
       React.useLayoutEffect(() => {
         view.current?.update({ context, breakdown, usage, stats, running, modelSelection });
-        scheduleSyncHero();
       }, [config, context, breakdown, usage, stats, running, modelSelection]);
-      return React.createElement('span', { ref, className: 'prism-vial-host',
-        'data-prism-vial-host': 'session', hidden: config.contextVialMode === 'off' && config.telemetryModule === 'off' });
+      return React.createElement('span', {
+        ref,
+        className: 'prism-vial-host',
+        'data-prism-vial-host': 'session',
+        hidden: config.telemetryModule === 'off',
+      });
     }
 
     const StatSeat = props => typeof props.useProjection === 'function'
       ? React.createElement(ProjectionSeat, props) : null;
 
-    ctx.slots.inject(nativeSlot, () => ctx.slots.register({ name: nativeSlot, id: 'prism-local-session-stats', order: 12 }, StatSeat));
-    const unsubscribeConfig = typeof subscribe === 'function' ? subscribe(() => {
-      for (const view of liveViews) view.syncPhase();
-      scheduleSyncHero();
-    }) : null;
+    ctx.slots.inject(composerSlot, () => ctx.slots.register({
+      name: composerSlot, id: 'prism-local-session-stats', order: 8,
+    }, StatSeat));
+
+    const unsubscribeConfig = typeof subscribe === 'function' ? subscribe(syncAll) : null;
     const observer = new MutationObserver(records => {
       if (records.some(record => record.attributeName === 'data-content-phase')) {
-        for (const view of liveViews) view.syncPhase();
-        scheduleSyncHero();
-        return;
-      }
-      if (records.some(record => record.type === 'childList' && (
-        [...record.addedNodes, ...record.removedNodes].some(item => item instanceof Element &&
-          (item.matches?.('[data-composer-dock], [data-conversation-content]') || item.querySelector?.('[data-composer-dock]')))
-      ))) {
-        scheduleSyncHero();
+        syncAll();
+        refreshUsageSummary();
       }
     });
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-content-phase'] });
-    scheduleSyncHero();
+    observer.observe(document.body, { childList: false, subtree: true, attributes: true, attributeFilter: ['data-content-phase'] });
+
     const stop = () => {
       observer.disconnect();
       unsubscribeConfig?.();
-      window.cancelAnimationFrame(pending);
-      heroView?.dispose();
-      heroHost?.remove();
-      heroView = null;
-      heroHost = null;
       for (const view of liveViews) view.dispose();
       liveViews.clear();
-      linkedView = null;
-      explicitPicker = null;
+      if (window.__agPrismTelemetry?.sync === syncAll) delete window.__agPrismTelemetry;
       if (syncModelPicker === setModelPicker) syncModelPicker = null;
     };
     if (typeof ctx.effect === 'function') ctx.effect(() => stop);

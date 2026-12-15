@@ -69,7 +69,7 @@ const FONTS = {
 const TABS = { appearance: ['外观', 'Appearance'], wallpaper: ['壁纸', 'Wallpaper'],
   workspace: ['工作区', 'Workspace'], mascot: ['像素伙伴', 'Mascot'], ai: ['AI', 'AI'], system: ['系统', 'System'] }
 const MODULE_TABS = ['wallpaper', 'mascot', 'ai']
-const PRISM_VERSION = '1.2.0-dsh.4'
+const PRISM_VERSION = '1.2.0-dsh.5'
 const bool = value => typeof value === 'boolean'
 const setAttr = (node, key, value) => {
   const text = String(value)
@@ -372,7 +372,7 @@ function apply(ctx) {
   }
   function actionLanguage(ctx) { return ctx.lang || resolvedLanguage() }
   function schemaCtx(ctx) {
-    return { ...ctx, doc: document, state: { ...ctx.state, config: draft },
+    return { ...ctx, doc: document, win: window, state: { ...ctx.state, config: draft },
       getConfig: () => draft, lang: actionLanguage(ctx), patchConfig: save, defaultConfig: DEFAULTS,
       callDock: dispatchDock, callRepo: dispatchDock }
   }
@@ -534,8 +534,8 @@ function apply(ctx) {
       const info = document.createElement('p')
       info.className = 'dsh-prism-host-limitation'
       info.textContent = translated(x,
-        '对话内显示本机会话读数。「5 小时」和「周」取自当前订阅账号已有的本地额度缓存。',
-        'In conversations, shows local session readings. Five-hour and weekly quotas use cached values from the selected subscription.')
+        '遥测条内嵌于输入框底部工具栏内，不改变输入框尺寸；关闭遥测模块后恢复 DSH 原生底部统计。',
+        'Telemetry strip sits inside the composer toolbar without altering composer size; turn off Telemetry Module to restore native DSH bottom stats.')
       stats.append(info)
     }
   }

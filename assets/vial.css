@@ -1,88 +1,122 @@
 /*
  * Obsidian Prism — Copyright (C) 2026 RMvdesi
- * https://github.com/RMvdesi/obsidian-prism/tree/v1.0.9
+ * https://github.com/RMvdesi/obsidian-prism/tree/v1.1.0-beta.4
  * SPDX-License-Identifier: GPL-3.0-only
- * DSH layout for the original physical water vial and composer context gauge.
+ * DSH in-composer telemetry strip, physical water vial, and independent speed card.
+ * Never alters [data-composer-card] dimensions.
  */
 .prism-vial-host,
-.prism-dsh-vial-seat {
+.prism-dsh-vial-seat,
+.prism-vial-bar {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
+  min-width: 0;
 }
 
-.prism-vial-hero-dock {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: var(--dsh-composer-card-max-width, 100%);
-  padding-top: 6px;
+.prism-vial-bar {
+  gap: 0;
+  font: 11px/16px Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
 }
 
-/* Hide duplicate native ContextMeter and native StatsPills while Prism's unified telemetry bar is active */
-[data-composer-dock]:has(.prism-dsh-vial-seat:not([hidden]))
-  > span:not(.prism-vial-host):has(> button[aria-haspopup="dialog"] svg circle),
-body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-seat:not([hidden]))
-  > *:not(.prism-vial-host):is([data-composer-stat], :has([data-composer-stat])) {
-  display: none;
+/* When Prism's in-composer telemetry strip is active inside [data-composer-card],
+   hide duplicate native ContextMeter and StatsPills below the card and collapse
+   the empty dock row so nothing extra hangs beneath the composer. */
+body:not([data-prism-telemetry="off"]) [data-composer-card]:has(.prism-dsh-vial-seat:not([hidden])) + [data-composer-dock] > span:has(> button[aria-haspopup="dialog"] svg circle),
+body:not([data-prism-telemetry="off"]) [data-composer-card]:has(.prism-dsh-vial-seat:not([hidden])) + [data-composer-dock] > *:is([data-composer-stat], :has([data-composer-stat])) {
+  display: none !important;
 }
 
-.prism-vial-trigger {
+body:not([data-prism-telemetry="off"]) [data-composer-card]:has(.prism-dsh-vial-seat:not([hidden])) + [data-composer-dock]:not(:has(> *:not([data-composer-stat]):not(:has([data-composer-stat])):not(span:has(> button[aria-haspopup="dialog"] svg circle)))) {
+  min-height: 0 !important;
+  padding-top: 0 !important;
+}
+
+/* Upstream capsule-skin inspired borderless inline chips */
+.prism-vial-chip {
   position: relative;
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 5px;
+  gap: 3.5px;
   height: 24px;
   padding: 0 5px;
   border: 0;
   border-radius: 5px;
   background: transparent;
   color: var(--prism-fg-subtle, #c4c4ce);
-  font: 500 11.5px ui-monospace, SFMono-Regular, monospace;
+  font: inherit;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;
   transition: background 140ms, color 140ms, transform 140ms;
 }
 
-.prism-vial-trigger-context {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 5px;
-}
-
-.prism-vial-quota {
-  min-width: max-content;
-  padding: 2px 5px;
-  border: 1px solid var(--prism-border, #8797a833);
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--prism-card, #20222a) 60%, transparent);
-  color: var(--prism-fg, #f2f2f5);
-  line-height: 1.15;
-}
-
-.prism-vial-divider { opacity: .42; }
-.prism-vial-live-readout { color: var(--prism-fg-muted, #9da9be); }
-
-.prism-vial-trigger:hover,
-.prism-vial-trigger[aria-expanded="true"] {
-  background: var(--prism-wash, #8882);
+.prism-vial-chip:hover,
+.prism-vial-chip[aria-expanded="true"] {
+  background: var(--prism-wash, rgba(255, 255, 255, 0.06));
   color: var(--prism-fg, #f2f2f5);
 }
 
-.prism-vial-trigger:active { transform: scale(.95); }
+.prism-vial-chip:active { transform: scale(.95); }
 
-.prism-vial-trigger:focus-visible,
-.prism-vial-mode:focus-visible {
+.prism-vial-chip:focus-visible,
+.prism-vial-mode:focus-visible,
+.prism-vial-compact-btn:focus-visible {
   outline: 2px solid var(--prism-accent, #669df6);
   outline-offset: 2px;
 }
 
+.prism-chip-label,
+.prism-chip-unit {
+  opacity: .64;
+}
+
+.prism-chip-unit {
+  font-size: 10px;
+}
+
+.prism-chip-val {
+  font-weight: 600;
+  color: var(--prism-fg, #f2f2f5);
+}
+
+html[data-prism-scheme="light"] .prism-vial-chip {
+  color: var(--prism-fg-subtle, #334155);
+}
+
+html[data-prism-scheme="light"] .prism-vial-chip:hover,
+html[data-prism-scheme="light"] .prism-vial-chip[aria-expanded="true"] {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--prism-fg, #0f172a);
+}
+
+/* Subtle dot separator between visible chips (matches upstream capsule-skin) */
+.prism-vial-bar > .prism-vial-chip:not([hidden]):not([data-prism-shed]) ~ .prism-vial-chip:not([hidden]):not([data-prism-shed]) {
+  margin-left: 6px;
+}
+
+.prism-vial-bar > .prism-vial-chip:not([hidden]):not([data-prism-shed]) ~ .prism-vial-chip:not([hidden]):not([data-prism-shed])::before {
+  content: "\00b7";
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--prism-fg-muted, #9da9be);
+  opacity: .36;
+  pointer-events: none;
+}
+
+.prism-vial-chip[data-warn="1"] .prism-chip-val { color: #f59e0b; }
+.prism-vial-chip[data-warn="2"] .prism-chip-val { color: #f87171; }
+html[data-prism-scheme="light"] .prism-vial-chip[data-warn="1"] .prism-chip-val { color: #d97706; }
+html[data-prism-scheme="light"] .prism-vial-chip[data-warn="2"] .prism-chip-val { color: #dc2626; }
+
 .prism-vial-ring {
-  width: 16px;
-  height: 16px;
+  width: 13px;
+  height: 13px;
   flex: 0 0 auto;
   overflow: visible;
   transform: rotate(-90deg);
@@ -98,7 +132,7 @@ body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-
 
 .prism-vial-minibar {
   display: inline-flex;
-  width: 20px;
+  width: 18px;
   height: 4px;
   flex: 0 0 auto;
   overflow: hidden;
@@ -113,6 +147,7 @@ body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-
   transition: width 260ms cubic-bezier(.22, 1, .36, 1);
 }
 
+/* ── Popover Panels (Main Context Vial & Independent Speed Card) ──────────── */
 .prism-vial-panel {
   position: fixed;
   z-index: 9991;
@@ -135,16 +170,33 @@ body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-
 
 .prism-vial-panel[data-vial-mode="bar"] { width: min(316px, calc(100vw - 16px)); }
 
-.prism-dsh-models > .prism-vial-panel[data-model-inline] {
-  position: relative;
-  top: auto;
-  left: auto;
-  width: min(408px, 100%);
-  max-height: none;
-  margin: 6px 0 0 auto;
+.prism-vial-speed-panel {
+  flex-direction: column;
+  gap: 8px;
+  width: min(268px, calc(100vw - 16px));
+  padding: 11px 13px;
 }
 
-.prism-dsh-models > .prism-vial-panel[data-model-inline][data-vial-mode="bar"] { width: min(316px, 100%); }
+.prism-vial-speed-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 2px 0 0;
+  font-size: 11px;
+}
+
+.prism-vial-speed-list dt {
+  color: var(--prism-fg-muted, #9da9be);
+}
+
+.prism-vial-speed-list dd {
+  margin: 0;
+  text-align: right;
+  color: var(--prism-fg, #f2f2f5);
+  font: 600 11.5px ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
 
 .prism-vial-column {
   display: flex;
@@ -207,6 +259,11 @@ body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-
   flex-direction: column;
   gap: 10px;
   padding: 11px 13px;
+}
+
+.prism-vial-block[data-sep="1"] {
+  padding-top: 8px;
+  border-top: 1px solid var(--prism-border, #8797a833);
 }
 
 .prism-vial-header,
@@ -314,8 +371,7 @@ body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-
   align-items: center;
   gap: 4px 7px;
   margin: 0;
-  padding: 6px 7px;
-  border-top: 1px solid var(--prism-border, #8797a833);
+  padding: 0 4px;
   color: var(--prism-fg-muted, #9da9be);
   font-size: 11px;
 }
@@ -331,8 +387,6 @@ body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin: 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--prism-border, #8797a833);
 }
 
 .prism-vial-metric {
@@ -349,16 +403,43 @@ body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-
   font: 11px ui-monospace, SFMono-Regular, monospace;
 }
 
-.prism-vial-message,
-.prism-vial-warning {
+.prism-vial-message {
   margin: 0;
   color: var(--prism-fg-muted, #9da9be);
   font-size: 11px;
   line-height: 1.5;
 }
 
-.prism-vial-warning,
-.prism-dsh-vial-seat[data-warn="true"] .prism-vial-trigger,
+.prism-vial-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--prism-warning, #e5a159) 42%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--prism-warning, #e5a159) 10%, transparent);
+  color: var(--prism-warning, #e5a159);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.prism-vial-compact-btn {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--prism-warning, #e5a159) 55%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--prism-warning, #e5a159) 18%, transparent);
+  color: inherit;
+  font: 600 10.5px ui-monospace, SFMono-Regular, monospace;
+  cursor: pointer;
+}
+
+.prism-vial-compact-btn:hover {
+  background: color-mix(in srgb, var(--prism-warning, #e5a159) 28%, transparent);
+}
+
 .prism-vial-panel[data-warn="true"] :is(.prism-vial-readout strong, .prism-vial-context-head strong) {
   color: var(--prism-warning, #e5a159);
 }
@@ -367,8 +448,10 @@ body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-
 .prism-dsh-vial-seat[data-warn="true"] .prism-vial-minibar i { background: var(--prism-warning, #e5a159); }
 
 .prism-vial-host[hidden],
+.prism-vial-host:has(> .prism-dsh-vial-seat[hidden]),
 .prism-dsh-vial-seat[hidden],
 .prism-dsh-vial-seat [hidden],
+.prism-dsh-vial-seat [data-prism-shed],
 .prism-vial-panel [hidden] { display: none !important; }
 
 @media (max-width: 365px) {
@@ -378,14 +461,10 @@ body:not([data-prism-telemetry="off"]) [data-composer-dock]:has(.prism-dsh-vial-
   .prism-vial-source { display: none; }
 }
 
-@media (max-width: 420px) {
-  .prism-vial-live-readout { display: none; }
-}
-
-body[data-prism-motion="off"] .prism-vial-trigger,
+body[data-prism-motion="off"] .prism-vial-chip,
 body[data-prism-motion="off"] .prism-dsh-vial-seat *,
 body[data-prism-motion="off"] .prism-vial-panel * { transition: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .prism-vial-trigger, .prism-dsh-vial-seat *, .prism-vial-panel * { transition: none; }
+  .prism-vial-chip, .prism-dsh-vial-seat *, .prism-vial-panel * { transition: none; }
 }
