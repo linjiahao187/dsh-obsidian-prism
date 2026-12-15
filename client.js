@@ -17623,6 +17623,7 @@ return{render:renderMascot,getSearchItems:getMascotSearchItems,dispose};
 ;
 /* Obsidian Prism — AI Dock adapted for native DeepSeek Harness model access.
  * Upstream UI concepts and preference names Copyright (C) 2026 RMvdesi.
+ * Modified 2026-12-15: enable on-expand AI thought translation by default.
  * SPDX-License-Identifier: GPL-3.0-only */
 (() => {
   'use strict';
@@ -25099,8 +25100,9 @@ return createDockShell();
 };
     /* Obsidian Prism — Copyright (C) 2026 RMvdesi
  * SPDX-License-Identifier: GPL-3.0-only
- * DSH Alpha 4 host adapter for the original Prism Dock and ripple renderer.
+ * Unofficial DeepSeek Harness plugin adaptation of RMvdesi/obsidian-prism.
  * Modified 2026-12-14: model selector integration release.
+ * Modified 2026-12-15: DeepSeek Harness 0.3.0-rc.1+ compatibility & tuned out-of-the-box visual defaults.
  */
 const MODES = {
   themeOverride: ['auto', 'dark', 'light'], palette: ['obsidian', 'warm', 'host'],

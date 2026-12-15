@@ -1,5 +1,6 @@
 /* Obsidian Prism — AI Dock adapted for native DeepSeek Harness model access.
  * Upstream UI concepts and preference names Copyright (C) 2026 RMvdesi.
+ * Modified 2026-12-15: enable on-expand AI thought translation by default.
  * SPDX-License-Identifier: GPL-3.0-only */
 (() => {
   'use strict';

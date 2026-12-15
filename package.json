@@ -3,7 +3,7 @@
   "version": "1.0.9-dsh.11",
   "private": true,
   "type": "module",
-  "description": "Obsidian Prism appearance, wallpapers, and composer effects for DeepSeek Harness.",
+  "description": "Unofficial DeepSeek Harness plugin port of RMvdesi/obsidian-prism (GPL-3.0-only) — Obsidian Prism optical UI, 3D keyboard picker, physical context vial, wallpapers, and pixel mascots.",
   "license": "GPL-3.0-only",
   "homepage": "https://github.com/linjiahao187/dsh-obsidian-prism",
   "repository": {
