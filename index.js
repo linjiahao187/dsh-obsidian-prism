@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+// Modified 2026-12-15: guard schemastery.volatile() and settings.configure() for DSH 0.2.2-rc.x compatibility.
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import Schema from '@deepseek-ai/schemastery';
@@ -9,8 +10,9 @@ import { installChatMode } from './assets/vendor/chat/host.js';
 
 export const name = 'obsidian-prism';
 
+const preferencesSchema = Schema.dict(Schema.any()).default({});
 export const Config = Schema.object({
-  preferences: Schema.dict(Schema.any()).default({}).volatile(),
+  preferences: typeof preferencesSchema.volatile === 'function' ? preferencesSchema.volatile() : preferencesSchema,
 });
 
 const prefix = '/api/obsidian-prism';
@@ -20,7 +22,9 @@ export function apply(ctx) {
   installAiRoutes(ctx);
   installChatMode(ctx);
   ctx.inject(['settings'], scoped => {
-    scoped.effect(() => scoped.settings.configure({ auto: false }, ctx.fiber));
+    if (typeof scoped.settings?.configure === 'function') {
+      scoped.effect(() => scoped.settings.configure({ auto: false }, ctx.fiber));
+    }
   });
 
   ctx.inject(['configEditor', 'connection'], scoped => {

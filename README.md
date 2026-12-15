@@ -29,7 +29,7 @@
   - **物理上下文试管**：对接当前 DSH 会话的上下文窗口、速度、缓存与 `our-free-model` 订阅配额缓存。
   - **侧栏与 AI 能力接入**：在左侧栏挂载 **Prism Dock** 快捷入口（`⌥⇧P`）并同步至原生「设置 → Obsidian Prism」；思考翻译、提示词增强与追问建议接入当前 DSH 已配置的模型路由（`assets/vendor/ai/host.js`）。
 - **DSH `0.3.0` 兼容与开箱默认调优（2026-12-15）**
-  - 更新 `package.json` 的 `engines.dsh` 与 `@deepseek-ai/schemastery` 范围，支持 **DeepSeek Harness `0.2.3-alpha.4`、`0.3.0-rc.1+`（已实测官方 `0.3.0-rc.2`）及后续 `>=0.3.0`**。
+  - 更新 `package.json` 的 `engines.dsh` 与 `@deepseek-ai/schemastery` 范围，并为 `0.2.2` 旧版 `schemastery` 与 `settings` 做了向后兼容守卫，支持 **DeepSeek Harness `0.2.2-rc.1+`（含 `0.2.2-rc.5`）、`0.2.3-alpha.1+`（含 `0.2.3-alpha.4`）、`0.3.0-alpha.1+`（含 `0.3.0-rc.2`）及后续 `>=0.3.0`**。
   - 调整默认偏好配置，安装即启用暗色 Obsidian Prism + Vivid 氛围、柔和圆角、Aura 气泡、全对话波纹、高质量/原生帧率、长按 3D 键盘、物理上下文试管、四只像素伙伴（`quad-minis`）、配额速度卡与 90% 上下文守卫（所有项均可在 Prism Dock 中自由开关或还原）。
 
 ---

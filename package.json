@@ -1,6 +1,6 @@
 {
   "name": "dsh-obsidian-prism",
-  "version": "1.0.9-dsh.11",
+  "version": "1.0.9-dsh.12",
   "private": true,
   "type": "module",
   "description": "Unofficial DeepSeek Harness plugin port of RMvdesi/obsidian-prism (GPL-3.0-only) — Obsidian Prism optical UI, 3D keyboard picker, physical context vial, wallpapers, and pixel mascots.",
@@ -35,8 +35,8 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "keywords": ["dsh", "dsh-plugin", "theme", "wallpaper", "obsidian-prism"],
-  "engines": { "dsh": "0.2.3-alpha.4 || ^0.3.0-rc.1 || >=0.3.0" },
-  "dependencies": { "@deepseek-ai/schemastery": "^3.20.0-alpha.3 || ^3.20.0" },
+  "engines": { "dsh": "^0.2.2-rc.1 || ^0.2.3-alpha.1 || ^0.3.0-alpha.1 || >=0.3.0" },
+  "dependencies": { "@deepseek-ai/schemastery": "^3.19.0 || ^3.20.0-alpha.3 || ^3.20.0" },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {
