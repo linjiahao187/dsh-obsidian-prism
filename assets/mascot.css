@@ -1,0 +1,112 @@
+/*
+ * Obsidian Prism — Copyright (C) 2026 RMvdesi
+ * https://github.com/RMvdesi/obsidian-prism/blob/f7568ce/style.css
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Modified 2026-12-11: scope original pixel actors to the Harness composer.
+ */
+
+[data-composer-card] > [data-prism-mascot-stage] {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% - 9px);
+  height: 84px;
+  z-index: 3;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+
+[data-prism-mascot-stage][hidden] { display: none !important; }
+
+[data-prism-mascot-stage] .ag-v2-mascot-actor {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 96px;
+  height: 84px;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+  outline: 0;
+  -webkit-app-region: no-drag;
+}
+
+[data-prism-mascot-stage] .ag-v2-mascot-actor::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 44px;
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: radial-gradient(50% 50% at 50% 50%, #0000006b, #00000029 58%, #0000);
+  pointer-events: none;
+  z-index: 0;
+}
+
+html[data-prism-scheme="light"] [data-prism-mascot-stage] .ag-v2-mascot-actor::after {
+  background: radial-gradient(50% 50% at 50% 50%, #0f172a33, #0f172a12 58%, #0000);
+}
+
+[data-prism-mascot-stage] .ag-v2-mascot-canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 96px;
+  height: 84px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+[data-prism-mascot-stage] .ag-v2-mini-pile {
+  position: absolute;
+  left: 12px;
+  bottom: 1px;
+  height: 32px;
+  display: none;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 20;
+}
+
+[data-prism-mascot-stage] .ag-v2-mini-crab-canvas {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 40px;
+  height: 32px;
+  image-rendering: pixelated;
+  pointer-events: none;
+  transition: transform .1s linear;
+  -webkit-app-region: no-drag;
+}
+
+[data-prism-mascot-stage] :is(.ag-v2-mascot-actor, .ag-v2-mini-crab-canvas):is(:active, [data-direct="1"]) {
+  transition: none !important;
+  will-change: transform;
+}
+
+[data-prism-mascot-stage] :is(.ag-v2-mascot-actor, .ag-v2-mini-crab-canvas):is(:active, [data-dragging="1"]) {
+  cursor: grabbing !important;
+}
+
+[data-prism-mascot-stage] .ag-v2-mascot-actor:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, #8ab4f8);
+  outline-offset: -7px;
+  border-radius: 12px;
+}
+
+[data-prism-mascot-stage][data-ag-mascot-sb-yield="1"] { opacity: .34; }
+[data-prism-mascot-stage]:is([data-ag-mascot-sb-yield="1"], [data-ag-mascot-peek="1"]) * {
+  pointer-events: none !important;
+}
+
+body[data-prism-motion="off"] [data-prism-mascot-stage] * { transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  body:not([data-prism-motion]) [data-prism-mascot-stage] * { animation: none !important; transition: none !important; }
+}
+
+@media (forced-colors: active) {
+  [data-prism-mascot-stage] * { animation: none !important; transition: none !important; }
+}

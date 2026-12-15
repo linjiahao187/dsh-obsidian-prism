@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+.prism-system-general,
+.prism-system-modules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prism-system-general .dock-snapshot-list {
+  max-height: 280px;
+  overflow: auto;
+}
+.prism-system-general .dock-card > .dock-badge {
+  align-self: flex-start;
+}
+.prism-system-general .dock-fold-body .dock-card {
+  background: transparent;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.prism-system-diff .dock-diff-line > * {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.prism-system-status.is-error,
+.prism-system-error {
+  color: var(--danger, #d15661);
+}
+.prism-system-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.prism-system-feedback:has(> p:only-child[hidden]) {
+  display: none;
+}

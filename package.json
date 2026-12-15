@@ -1,0 +1,48 @@
+{
+  "name": "dsh-obsidian-prism",
+  "version": "1.0.9-dsh.11",
+  "private": true,
+  "type": "module",
+  "description": "Obsidian Prism appearance, wallpapers, and composer effects for DeepSeek Harness.",
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/linjiahao187/dsh-obsidian-prism",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/linjiahao187/dsh-obsidian-prism.git"
+  },
+  "icon": "./icon.svg",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "wallpaper-store.js",
+    "system-store.js",
+    "client.js",
+    "build-client.mjs",
+    "client.source.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "assets",
+    "locale",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "keywords": ["dsh", "dsh-plugin", "theme", "wallpaper", "obsidian-prism"],
+  "engines": { "dsh": "0.2.3-alpha.4 || ^0.3.0-rc.1 || >=0.3.0" },
+  "dependencies": { "@deepseek-ai/schemastery": "^3.20.0-alpha.3 || ^3.20.0" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-renderer", "@deepseek-ai/dsh-client-ui-settings", "@deepseek-ai/dsh-client-ui-model-selection", "@deepseek-ai/dsh-client-ui-chat", "@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}

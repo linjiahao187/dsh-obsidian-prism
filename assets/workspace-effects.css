@@ -1,0 +1,58 @@
+/* Obsidian Prism, Copyright (C) 2026 RMvdesi. SPDX-License-Identifier: GPL-3.0-only */
+html[data-prism-workspace-nav=folded] [data-prism-nav-group] { display:none !important; }
+.prism-dsh-nav-fold {
+  background:none; color:var(--prism-fg-muted,#9596a2); text-align:left;
+  border:0; border-radius:7px; margin:3px 0 7px; padding:6px 9px; cursor:pointer;
+}
+.prism-dsh-nav-fold:hover { background:var(--prism-wash,#8882); }
+.prism-dsh-nav-fold::before { content:'▸'; padding-right:8px; }
+.prism-dsh-nav-fold[aria-expanded=true]::before { content:'▾'; }
+body[data-prism-placeholder-style=studio] [data-composer-placeholder] {
+  font-weight:450; letter-spacing:.018em;
+  color:color-mix(in srgb,var(--prism-link,#8ab4f8) 35%,var(--prism-fg-muted,#858794)) !important;
+}
+body[data-prism-inline-diff=on] :is(pre, .md-code-block):has([class*="language-diff"]) {
+  border-inline-start:2px solid var(--prism-accent,#669df6);
+}
+body[data-prism-inline-diff=on] [class*="language-diff"] .line:has(.diff.add), 
+body[data-prism-inline-diff=on] [class*="language-diff"] .line.diff.add { background:#4ea9692a; }
+body[data-prism-inline-diff=on] [class*="language-diff"] .line:has(.diff.remove),
+body[data-prism-inline-diff=on] [class*="language-diff"] .line.diff.remove { background:#d05d642a; }
+body[data-prism-vertical-tabs=on] [data-prism-vertical-tablist] { flex-direction:column; align-items:stretch; }
+.prism-dsh-local-menu {
+  position:fixed; z-index:9994; border:1px solid var(--prism-border-emphasis,#9994);
+  background:var(--prism-popover,#1d1e25); color:var(--prism-fg,#f3f3f5); border-radius:9px;
+  padding:4px; box-shadow:var(--prism-shadow,0 8px 30px #0006);
+}
+.prism-dsh-local-menu button { font:inherit; border:0; border-radius:5px; background:var(--prism-wash,#9991);
+  color:inherit; padding:8px 16px; cursor:pointer; }
+.dsh-prism-host-limitation { padding:6px 8px; color:var(--ink-muted); font-size:11px; }
+
+html[data-dsh-prism] body #root { zoom:var(--prism-zoom,1); }
+body[data-prism-sidebar-restyle=false] { --dsw-specific-sidebar-fill:revert-layer; }
+body[data-prism-vertical-tabs=on] [data-sidebar-right-panel] [role=tablist]:has([data-sidebar-right-tab]) {
+  flex-direction:column; height:auto; align-items:stretch;
+}
+body[data-prism-telemetry=on] [data-session-stats-usage] {
+  background:color-mix(in srgb,var(--prism-accent,#669df6) 13%,var(--prism-popover,#1c1e22));
+  border-radius:999px; box-shadow:inset 0 0 0 1px var(--prism-border-emphasis,#99b2cd44);
+}
+body[data-prism-telemetry=on][data-prism-telemetry-mode=both] [data-session-stats-usage] { padding-inline:10px; }
+body[data-prism-telemetry=on][data-prism-telemetry-order^=perf] [data-session-stats-usage] { order:1; }
+body[data-prism-telemetry=on][data-prism-telemetry-order^=ctx] [data-session-stats-usage] { order:-1; }
+html[data-prism-host-perf=on] [data-sidebar-right-tab][hidden] { content-visibility:hidden; }
+
+.prism-dsh-local-stats { position:relative; font-size:11px; color:var(--prism-fg-subtle,#c4c4ce); }
+.prism-dsh-local-stats summary { align-items:center; display:flex; gap:6px; list-style:none; cursor:pointer;
+  border:1px solid var(--prism-border,#9994); padding:3px 7px; border-radius:12px; }
+.prism-dsh-context-vial { height:7px; width:24px; border-radius:6px; border:1px solid var(--prism-border-emphasis,#9995);
+  background:linear-gradient(90deg,#46a5ed,#9377db 78%,#e2a150) left / var(--prism-context-pressure,0%) 100% no-repeat,
+    color-mix(in srgb,var(--prism-accent,#669df6) 10%,transparent);
+  box-shadow:inset 0 1px 0 #e7f4ff2a; }
+.prism-dsh-stats-popover { position:absolute; inset:auto 0 calc(100% + 8px) auto; z-index:20; min-width:250px;
+  padding:10px 12px; border:1px solid var(--prism-border-emphasis,#9994); border-radius:12px;
+  background:var(--prism-popover,#18191f); box-shadow:var(--prism-shadow,0 8px 36px #0006); }
+.prism-dsh-stats-popover dl { margin:0; display:grid; grid-template-columns:1fr auto; gap:6px 14px; }
+.prism-dsh-stats-popover dd,.prism-dsh-stats-popover p { margin:0; }
+.prism-dsh-stats-popover p + dl,.prism-dsh-stats-popover dl + p,.prism-dsh-context-breakdown { margin-top:8px; }
+.prism-dsh-local-stats[data-prism-context-guard=warning] summary { border-color:#d98d47; color:#e7ab70; }

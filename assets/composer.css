@@ -1,0 +1,146 @@
+/*
+ * Obsidian Prism — Copyright (C) 2026 RMvdesi
+ * https://github.com/RMvdesi/obsidian-prism/tree/v1.0.9
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Modified 2026-12-11: adapt style.css composer, prism-rim-canvas, and
+ * smooth-caret optics for DeepSeek Harness Alpha's own input surface.
+ * Modified 2026-12-14: leave the model selector's chrome to models.css.
+ */
+
+html[data-prism-composer-motion] [data-composer-card] {
+  --prism-composer-ink: #8ab4f8;
+  --prism-composer-fill: #14151af7;
+  --prism-composer-stroke: #dae4ff17;
+  --prism-composer-specular: #e2ecff17;
+  --prism-composer-sheen: linear-gradient(172deg, #eef4ff0e, #9eb1d304 40%, #07080b38);
+  --prism-composer-shadow: 0 1px 2px #00000070, 0 8px 20px -6px #0000007a, 0 20px 44px -14px #0000009e;
+  --prism-composer-halo: #6ea0ff27;
+  --prism-composer-spectrum: #f2f6fff5, #4285f4 24%, #9b72cb 50%, #ea4335 75%, #fbbc04 92%, transparent;
+  background-color: var(--prism-composer-fill) !important;
+  background-image: var(--prism-composer-sheen) !important;
+  border-radius: 15px !important;
+  box-shadow: inset 0 0 0 1px var(--prism-composer-stroke), inset 0 1px 0 var(--prism-composer-specular), var(--prism-composer-shadow) !important;
+  transition: box-shadow 180ms ease;
+}
+
+html[data-prism-composer-motion] body[data-prism-palette="warm"] [data-composer-card] {
+  --prism-composer-ink: #f0a37e;
+  --prism-composer-fill: #1c1b19f7;
+  --prism-composer-stroke: #f5ebda1b;
+  --prism-composer-specular: #fff8ec17;
+  --prism-composer-sheen: linear-gradient(172deg, #fff8ec0b, #d9775704 38%, #100f0d33);
+  --prism-composer-shadow: 0 1px 2px #00000070, 0 10px 28px -6px #00000080;
+  --prism-composer-halo: #d9775730;
+}
+
+html[data-prism-composer-motion] body:is([data-prism-palette="crystal"], [data-prism-palette="alabaster"]) [data-composer-card] {
+  --prism-composer-ink: #2563eb;
+  --prism-composer-fill: #fffffff9;
+  --prism-composer-stroke: #0f172a1c;
+  --prism-composer-specular: #fffffff0;
+  --prism-composer-sheen: linear-gradient(176deg, #fffffff5, #f1f6ff8c);
+  --prism-composer-shadow: 0 1px 3px #0f172a0f, 0 10px 28px -6px #1e3a8a1a, 0 0 0 1px #0f172a14;
+  --prism-composer-halo: #2563eb24;
+}
+
+html[data-prism-composer-motion] body[data-prism-palette="alabaster"] [data-composer-card] {
+  --prism-composer-ink: #b54d28;
+  --prism-composer-stroke: #2a20141d;
+  --prism-composer-sheen: linear-gradient(176deg, #fffffff5, #f6f1e78c);
+  --prism-composer-halo: #b54d2827;
+}
+
+html[data-prism-composer-motion] [data-composer-card]:focus-within {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--prism-composer-ink), transparent 52%), inset 0 1px 0 var(--prism-composer-specular), 0 0 24px -9px var(--prism-composer-halo), var(--prism-composer-shadow) !important;
+}
+
+/* Draw only on the edge, leaving Lexical layout, overlays and hit targets alone. */
+@supports (mask-composite: exclude) {
+  html[data-prism-composer-motion] [data-composer-card]::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    content: "";
+    pointer-events: none;
+    background: radial-gradient(190px circle at var(--prism-composer-pointer-x, 50%) var(--prism-composer-pointer-y, 0px), var(--prism-composer-spectrum));
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 210ms ease;
+  }
+
+  html[data-prism-composer-motion] [data-composer-card]:focus-within::before { opacity: .18; }
+  html[data-prism-composer-motion] [data-composer-card][data-prism-composer-hover]::before { opacity: .72; }
+  html[data-prism-composer-motion] [data-composer-card]:has(button[data-sending])::before {
+    animation: prism-composer-surge 1.45s ease-in-out infinite alternate;
+  }
+}
+
+/* The Alpha bar keeps its native icons, loading states, and controls. */
+html[data-prism-composer-motion] [data-composer-card] button[aria-busy]:not(:disabled, [data-prism-model-pill]) {
+  border-radius: 999px !important;
+  corner-shape: round;
+  background-image: linear-gradient(#ffffff26, transparent 62%) !important;
+  box-shadow: inset 0 1px 0 #ffffff30, 0 2px 7px #00000035;
+  transition: transform 140ms cubic-bezier(.22, 1, .36, 1), box-shadow 140ms ease;
+}
+
+@media (hover: hover) {
+  html[data-prism-composer-motion] [data-composer-card] button[aria-busy]:not(:disabled, [data-prism-model-pill]):hover {
+    box-shadow: inset 0 1px 0 #ffffff44, 0 2px 7px #00000035, 0 0 10px var(--prism-composer-halo);
+  }
+}
+
+html[data-prism-composer-motion] [data-composer-card] button[aria-busy]:not(:disabled, [data-prism-model-pill]):active { transform: scale(.94); }
+
+html[data-prism-composer-motion] [data-composer-input][data-prism-drawn-caret]:not([data-composer-composing]) {
+  caret-color: transparent !important;
+}
+
+html[data-prism-composer-motion] [data-prism-composer-caret] {
+  position: fixed;
+  z-index: 9;
+  top: 0;
+  left: 0;
+  width: 1.5px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: var(--prism-caret-ink, #8ab4f8);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--prism-caret-ink, #8ab4f8), transparent 30%);
+  transition: transform 92ms cubic-bezier(.22, 1, .36, 1);
+}
+
+html[data-prism-composer-motion] [data-prism-composer-caret][hidden] { display: none !important; }
+html[data-prism-composer-motion] body:has([data-composer-input][data-composer-composing]:focus) [data-prism-composer-caret] { display: none !important; }
+html[data-prism-composer-motion] [data-prism-composer-caret][data-prism-caret-jump] { transition: none; }
+html[data-prism-composer-motion] [data-prism-composer-caret][data-prism-caret-idle] { animation: prism-composer-caret-blink 1060ms step-end infinite; }
+html[data-prism-composer-motion] body[data-prism-palette="warm"] [data-prism-composer-caret] { --prism-caret-ink: #f0a37e; }
+html[data-prism-composer-motion] body[data-prism-palette="crystal"] [data-prism-composer-caret] { --prism-caret-ink: #2563eb; }
+html[data-prism-composer-motion] body[data-prism-palette="alabaster"] [data-prism-composer-caret] { --prism-caret-ink: #b54d28; }
+
+@keyframes prism-composer-caret-blink { 55% { opacity: 0; } }
+@keyframes prism-composer-surge { from { opacity: .22; } to { opacity: .62; } }
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  html[data-prism-composer-motion] [data-composer-card],
+  html[data-prism-composer-motion] [data-composer-card]::before,
+  html[data-prism-composer-motion] [data-composer-card] button[aria-busy] {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  html[data-prism-composer-motion] [data-composer-card]::before,
+  html[data-prism-composer-motion] [data-prism-composer-caret] { display: none !important; }
+  html[data-prism-composer-motion] [data-composer-input][data-prism-drawn-caret] { caret-color: auto !important; }
+}
+
+@media (forced-colors: active) {
+  html[data-prism-composer-motion] [data-composer-card] {
+    background: Canvas !important;
+    outline: 1px solid CanvasText;
+    box-shadow: none !important;
+  }
+  html[data-prism-composer-motion] [data-composer-card]:focus-within { outline-color: Highlight; }
+}

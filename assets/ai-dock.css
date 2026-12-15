@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+.prism-ai-actions, .prism-ai-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 6px 0;
+}
+.prism-ai-actions .dock-muted { flex-basis: 100%; }
+.prism-ai-suggestions { align-items: stretch; flex-direction: column; }
+.prism-ai-suggestions > button { text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.prism-ai-row { gap: 8px; }
+.prism-ai-row .dock-input { min-width: 0; max-width: 54%; }
+.prism-ai-binding > .dock-fold-body { padding-top: 6px; }
+.prism-ai-textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 65px;
+  resize: vertical;
+  margin: 4px 0;
+}
+.prism-ai-note { margin-block: 6px; overflow-wrap: anywhere; }
+.prism-ai-reasoning { min-width: 0; }
+.prism-ai-reasoning details > summary { cursor: pointer; }
+.prism-ai-inline-result {
+  border-inline-start: 2px solid var(--prism-accent, var(--dsw-alias-brand-primary));
+  padding-inline-start: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-block: 4px 8px;
+}
+.prism-ai-inline {
+  background: var(--prism-raised, var(--dsw-alias-bg-layer-2));
+  color: var(--prism-fg, var(--dsw-alias-label-primary));
+  border: 1px solid var(--prism-border-emphasis, var(--dsw-alias-border-l1));
+  border-radius: 6px;
+  padding: 3px 8px;
+  font: inherit;
+  cursor: pointer;
+  margin-block: 5px 2px;
+}
+.prism-ai-inline:disabled { opacity: .55; cursor: default; }
+.prism-ai-inline:focus-visible { outline: 2px solid var(--prism-accent, var(--dsw-alias-brand-primary)); outline-offset: 2px; }
+.prism-ai-composer-actions { display: flex; align-items: center; gap: 4px; position: relative; }
+.prism-ai-composer-actions > .prism-ai-inline { margin: 0; white-space: nowrap; }
+.prism-ai-composer-preview {
+  position: absolute; inset-inline-end: 0; bottom: calc(100% + 8px); z-index: 8;
+  box-sizing: border-box; width: min(350px, 64vw); max-height: 48vh; overflow: auto;
+  padding: 9px 12px; border: 1px solid var(--prism-border-emphasis, var(--dsw-alias-border-l1)); border-radius: 10px;
+  background: var(--prism-popover, var(--dsw-alias-bg-layer-1)); color: var(--prism-fg, var(--dsw-alias-label-primary));
+  box-shadow: var(--prism-shadow, var(--dsw-elevation-panel));
+}

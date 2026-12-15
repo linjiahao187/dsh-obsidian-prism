@@ -1,0 +1,144 @@
+/*
+ * Obsidian Prism — Copyright (C) 2026 RMvdesi
+ * https://github.com/RMvdesi/obsidian-prism/blob/f7568ce/vendor/effort-slider/upstream-client.js
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Modified 2026-12-11: adapt original marks, starfield and energy sweep to Harness.
+ */
+.prism-effort {
+  --prism-effort-color: var(--prism-accent, var(--dsw-alias-brand-primary, #8b75e8));
+  margin: 3px 7px 6px;
+  padding: 8px 8px 2px;
+  border-top: 1px solid var(--dsw-alias-border-l2, #80809238);
+  color: var(--dsw-alias-label-primary, currentColor);
+}
+
+.prism-effort-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 9px;
+  font-size: 12px;
+}
+
+.prism-effort-caption output { color: var(--prism-effort-color); text-align: end; }
+.prism-effort-slider { position: relative; height: 29px; }
+
+.prism-effort-rail {
+  position: absolute;
+  inset: 8px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--prism-effort-color), transparent 85%);
+  box-shadow: inset 0 1px 3px #0004, 0 0 0 1px #80809233;
+  pointer-events: none;
+}
+
+.prism-effort-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--prism-effort-percent);
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--prism-effort-color), #412080 36%), var(--prism-effort-color));
+  box-shadow: 0 0 calc(var(--prism-effort-energy) * 13px) var(--prism-effort-color);
+  transition: width 120ms ease-out;
+}
+
+.prism-effort-fill::before,
+.prism-effort-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: var(--prism-effort-energy);
+  pointer-events: none;
+}
+
+.prism-effort-fill::before {
+  background-image: radial-gradient(circle at 4px 3px, #fff 0 .65px, transparent 1.3px),
+    radial-gradient(circle at 17px 8px, #fff 0 .7px, transparent 1.3px);
+  background-size: 23px 13px, 31px 13px;
+}
+
+.prism-effort-fill::after {
+  background: linear-gradient(108deg, transparent 28%, #ffffff90, transparent 65%);
+  transform: translateX(-110%);
+}
+
+.prism-effort-slider:is(:hover, :focus-within) .prism-effort-fill::after {
+  animation: prism-effort-ray 950ms ease-out;
+}
+
+@keyframes prism-effort-ray { to { transform: translateX(120%); } }
+
+.prism-effort-tick {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--prism-effort-color), #888 45%);
+}
+
+.prism-effort-tick[data-reached] { background: #fff9; }
+
+.prism-effort-crystal {
+  position: absolute;
+  top: 50%;
+  left: var(--prism-effort-percent);
+  width: 15px;
+  height: 17px;
+  transform: translate(-50%, -50%);
+  clip-path: polygon(28% 0, 72% 0, 100% 31%, 100% 69%, 72% 100%, 28% 100%, 0 69%, 0 31%);
+  background: conic-gradient(from 25deg, #fff, #ddd9fc 16%, #a6a0cd 28%, #e7defc 38%,
+    #fff 55%, #b8aae9 67%, #dedbf7 80%, #fff);
+  transition: left 120ms ease-out;
+}
+
+.prism-effort-slider input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.prism-effort-slider input::-webkit-slider-thumb { appearance: none; width: 20px; height: 25px; }
+.prism-effort-slider input::-moz-range-thumb { border: 0; width: 20px; height: 25px; }
+.prism-effort-slider:has(input:focus-visible) .prism-effort-rail { outline: 2px solid var(--prism-effort-color); outline-offset: 4px; }
+.prism-effort[data-prism-effort-locked] .prism-effort-slider { opacity: .55; }
+.prism-effort[data-prism-effort-locked] input { cursor: not-allowed; }
+
+.prism-effort-restore {
+  margin-block: 0 5px;
+  padding: 2px 3px;
+  background: transparent;
+  border: 0;
+  color: var(--prism-effort-color);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.prism-effort-restore:focus-visible { outline: 1px solid var(--prism-effort-color); }
+.prism-effort-restore:disabled { opacity: .55; cursor: not-allowed; }
+
+body[data-prism-motion="off"] .prism-effort :is(.prism-effort-fill, .prism-effort-crystal),
+body[data-prism-motion="off"] .prism-effort .prism-effort-fill::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prism-effort :is(.prism-effort-fill, .prism-effort-crystal) { transition: none; }
+  .prism-effort-fill::after { animation: none !important; }
+}
+
+@media (forced-colors: active) {
+  .prism-effort-rail { display: none; }
+  .prism-effort-slider input { appearance: auto; opacity: 1; }
+  .prism-effort-slider input::-webkit-slider-thumb { appearance: auto; }
+}

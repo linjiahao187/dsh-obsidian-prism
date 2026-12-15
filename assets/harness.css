@@ -1,0 +1,53 @@
+/*
+ * Obsidian Prism — Copyright (C) 2026 RMvdesi
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Modified 2026-12-11: bind Prism tokens and optical stages to Harness surfaces.
+ */
+html[data-dsh-prism] body[data-prism-palette] {
+  font-family: var(--prism-ui-font, inherit);
+}
+html[data-dsh-prism] body[data-prism-ui-size] {
+  --dsw-font-size-ui-value: var(--prism-ui-size) !important;
+  --dsw-font-size-ui: var(--prism-ui-size) !important;
+}
+html[data-dsh-prism] body[data-prism-accent=cobalt] { --prism-accent: #669df6; --prism-link: #8ab4f8; }
+html[data-dsh-prism] body[data-prism-accent=iris] { --prism-accent: #a18bed; --prism-link: #bfabff; }
+html[data-dsh-prism] body[data-prism-accent=amber] { --prism-accent: #e6a64f; --prism-link: #f2b566; }
+html[data-dsh-prism] body[data-prism-accent=mono] { --prism-accent: #afb3c0; --prism-link: #c6cad2; }
+html[data-dsh-prism][data-prism-scheme=light] body[data-prism-accent=cobalt] { --prism-accent: #2563eb; --prism-link: #1d4ed8; }
+html[data-dsh-prism][data-prism-scheme=light] body[data-prism-accent=iris] { --prism-accent: #7044bf; --prism-link: #6940c6; }
+html[data-dsh-prism][data-prism-scheme=light] body[data-prism-accent=amber] { --prism-accent: #985413; --prism-link: #90440a; }
+html[data-dsh-prism][data-prism-scheme=light] body[data-prism-accent=mono] { --prism-accent: #4b5563; --prism-link: #435065; }
+html[data-dsh-prism] body[data-prism-corner="sharp"] { --prism-corner-radius: 6px; }
+html[data-dsh-prism] body[data-prism-corner="balanced"] { --prism-corner-radius: 13px; }
+html[data-dsh-prism] body[data-prism-corner="soft"] { --prism-corner-radius: 21px; }
+html[data-dsh-prism] [data-composer-card] { border-radius: var(--prism-corner-radius, 13px) !important; }
+html[data-dsh-prism] [data-composer-input],
+html[data-dsh-prism] [data-message-role] {
+  font-family: var(--prism-chat-font, inherit) !important;
+}
+html[data-dsh-prism] :is(pre,code,[data-terminal-host]) {
+  font-family: var(--prism-code-font, ui-monospace, monospace) !important;
+}
+html[data-dsh-prism] body[data-prism-ligatures=true] :is(pre,code) {
+  font-variant-ligatures: contextual common-ligatures;
+  font-feature-settings: "liga", "calt";
+}
+html[data-dsh-prism] .xterm { --prism-terminal-family: var(--prism-terminal-font, ui-monospace); }
+html[data-dsh-prism] body[data-prism-layout=classic] [data-dsh-prism-home] [data-composer-card] { max-width: 100%; }
+html[data-dsh-prism] body[data-prism-layout=off] [data-dsh-prism-home-brand] { display: none; }
+html[data-dsh-prism] body[data-prism-logo=accent] [data-dsh-prism-home-brand] svg { color: var(--prism-accent); }
+
+/* The sidebar provides the normal, hover and compact row styles. */
+nav button[data-dsh-prism-trigger][aria-expanded="true"] svg {
+  color: var(--prism-accent, currentColor);
+}
+html[data-dsh-prism] [data-dsh-prism-home],
+html[data-dsh-prism] [data-dsh-prism-conversation] { position: relative; isolation: isolate; }
+html[data-dsh-prism] .ag-cs-ripple-host { position: absolute; z-index: -1; inset: 0; pointer-events: none; overflow: hidden; }
+html[data-dsh-prism] .ag-cs-brand-glow { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+html[data-dsh-prism] .ag-cs-ripple-canvas { position: relative; width: 100%; height: 100%; display: block; pointer-events: none; }
+html[data-dsh-prism] body[data-prism-sidebar-compact=true] [data-dsh-prism-sidebar] button {
+  line-height: 1.3;
+  padding-block: 4px;
+}

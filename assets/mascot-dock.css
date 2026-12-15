@@ -1,0 +1,19 @@
+/* Obsidian Prism adaptation for DeepSeek Harness. SPDX-License-Identifier: GPL-3.0-only */
+.dsh-prism-page [data-prism-tab="mascot"] {
+  padding: 0;
+}
+
+[data-prism-tab="mascot"] .prism-mascot-card:focus-visible,
+.prism-tavern-stage button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.prism-tavern-stage [data-tavern-slot] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 500px) {
+  [data-prism-tab="mascot"] .mascot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

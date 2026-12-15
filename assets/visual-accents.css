@@ -1,0 +1,164 @@
+/*
+ * Obsidian Prism — Copyright (C) 2026 RMvdesi
+ * https://github.com/RMvdesi/obsidian-prism/tree/f7568ce
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Modified 2026-12-11: port Channel 22 Prism/Aura optical surfaces and
+ * animated-icons.js interactions to DeepSeek Harness Alpha 4.
+ */
+
+body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) {
+  --prism-va-fill: linear-gradient(180deg, #121318, #0f1015 56%, #0e0f13);
+  --prism-va-edge: linear-gradient(180deg, #dce8fa1d, #d2e0f80b 22%, #d2e0f805 58%, #d2e0f803);
+  --prism-va-rim: linear-gradient(142deg, #c4deff6b, #8ebcf62e 12%, #dce6f813 36%, #dce6f808 70%, #e8b88624 90%, #f4ca9842);
+  --prism-va-sheen: linear-gradient(150deg, #d6e6ff0c, #9ac2f805 26%, transparent 56%, #eeba8405);
+  --prism-va-shadow: inset 0 1px 0 #ffffff0b, 0 6px 18px -12px #000000b8;
+  --prism-va-aura-a: #72a6f611;
+  --prism-va-aura-b: #e0a06c0d;
+  --prism-va-aura-top: #12141be6;
+  --prism-va-aura-bottom: #0e0f14c7;
+  --prism-va-aura-ha: #7cb2ff13;
+  --prism-va-aura-hb: #eaaa720f;
+}
+
+body[data-prism-palette="warm"] {
+  --prism-va-fill: linear-gradient(180deg, #1a1816, #171614 58%, #161513);
+  --prism-va-edge: linear-gradient(180deg, #f8ecda1d, #f2e4d00b 22%, #f2e4d005 58%, #f2e4d003);
+  --prism-va-rim: linear-gradient(142deg, #f8e8d261, #e4ae8430 12%, #f5e8d612 36%, #f5e8d608 70%, #e2926629 90%, #f0a87847);
+  --prism-va-sheen: linear-gradient(150deg, #fff0dc0b, #e0986c05 26%, transparent 56%, #d9775706);
+  --prism-va-shadow: inset 0 1px 0 #fff6e80c, 0 6px 18px -12px #000000b8;
+  --prism-va-aura-a: #d4c6b210;
+  --prism-va-aura-b: #db805611;
+  --prism-va-aura-top: #1b1916e6;
+  --prism-va-aura-bottom: #161513c7;
+  --prism-va-aura-ha: #e2d4be11;
+  --prism-va-aura-hb: #e68c5e12;
+}
+
+body[data-prism-palette="crystal"], body:not([data-prism-palette], [data-ds-dark-theme]) {
+  --prism-va-fill: linear-gradient(180deg, #ffffff, #fafbfd 60%, #f7f9fd);
+  --prism-va-edge: linear-gradient(180deg, #1e3a8a1f, #0f172a0e 28%, #0f172a08 72%, #0f172a06);
+  --prism-va-rim: linear-gradient(142deg, #2563eb5c, #6366f126 14%, #0f172a0f 42%, #0f172a09 72%, #d9770626 90%, #e0823442);
+  --prism-va-sheen: linear-gradient(150deg, #3b82f608 0%, transparent 52%, #d9770605);
+  --prism-va-shadow: inset 0 1px 0 #ffffff, 0 4px 14px -10px #1e3a8a14;
+  --prism-va-aura-a: #3b82f616;
+  --prism-va-aura-b: #d98c4811;
+  --prism-va-aura-top: #ffffffe0;
+  --prism-va-aura-bottom: #f6faffad;
+  --prism-va-aura-ha: #3b82f611;
+  --prism-va-aura-hb: #d98c480e;
+}
+
+body[data-prism-palette="alabaster"] {
+  --prism-va-fill: linear-gradient(180deg, #fffdf9, #fbf8f1 60%, #f8f5ec);
+  --prism-va-edge: linear-gradient(180deg, #44342021, #2a20140f 28%, #2a201408 72%, #2a201406);
+  --prism-va-rim: linear-gradient(142deg, #40668a52, #907a6224 14%, #2a20140f 42%, #2a201409 72%, #c2593429 90%, #c2593447);
+  --prism-va-sheen: linear-gradient(150deg, #40668a07 0%, transparent 52%, #c2593406);
+  --prism-va-shadow: inset 0 1px 0 #ffffff, 0 4px 14px -10px #44342014;
+  --prism-va-aura-a: #54769812;
+  --prism-va-aura-b: #c4623a15;
+  --prism-va-aura-top: #fffdf8e0;
+  --prism-va-aura-bottom: #f9f5ecad;
+  --prism-va-aura-ha: #5476980f;
+  --prism-va-aura-hb: #c4623a11;
+}
+
+/* The Alpha chat emits this stable marker only on user bubbles. The
+   generated layers carry no text, and remain pass-through to selection. */
+body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) [data-message-bubble] {
+  position: relative;
+  isolation: isolate;
+  border-radius: 16px !important;
+}
+
+body[data-prism-bubble="prism"] [data-message-bubble] {
+  outline: 1px solid var(--dsw-alias-border-l1, #a8b5c724);
+  outline-offset: -1px;
+  background-image: var(--prism-va-fill) !important;
+  box-shadow: var(--prism-va-shadow) !important;
+}
+
+body[data-prism-bubble="aura"] [data-message-bubble] {
+  background-color: var(--dsw-specific-bubble, transparent) !important;
+  background-image: radial-gradient(88% 140% at 10% 6%, var(--prism-va-aura-a), transparent 64%),
+    radial-gradient(86% 136% at 92% 96%, var(--prism-va-aura-b), transparent 66%),
+    linear-gradient(180deg, var(--prism-va-aura-top), var(--prism-va-aura-bottom)) !important;
+  box-shadow: none !important;
+}
+
+body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) [data-message-bubble]::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms cubic-bezier(.22, 1, .36, 1);
+}
+
+body[data-prism-bubble="prism"] [data-message-bubble]::after { background: var(--prism-va-sheen); }
+body[data-prism-bubble="aura"] [data-message-bubble]::after {
+  background: radial-gradient(92% 144% at 12% 4%, var(--prism-va-aura-ha), transparent 66%),
+    radial-gradient(88% 140% at 90% 96%, var(--prism-va-aura-hb), transparent 66%);
+}
+
+@supports (mask-composite: exclude) {
+  body[data-prism-bubble="prism"] [data-message-bubble] { outline: none; }
+  body[data-prism-bubble="prism"] [data-message-bubble]::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    content: "";
+    pointer-events: none;
+    background: var(--prism-va-rim), var(--prism-va-edge);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: .28;
+    transition: opacity 240ms cubic-bezier(.22, 1, .36, 1);
+  }
+}
+
+@media (hover: hover) {
+  body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) [data-message-bubble]:hover::after,
+  body[data-prism-bubble="prism"] [data-message-bubble]:hover::before { opacity: 1; }
+}
+
+body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) [data-message-bubble]:focus-within::after,
+body[data-prism-bubble="prism"] [data-message-bubble]:focus-within::before { opacity: 1; }
+
+/* The native glyph is restored on unmount, on state change, or on motion preference changes. */
+body[data-prism-icons="on"] [data-prism-original-glyph] { display: none !important; }
+body[data-prism-icons="on"] [data-prism-animated-glyph] { display: inline-block; flex: none; overflow: visible; pointer-events: none; }
+[data-prism-animated-glyph] [data-prism-icon-part] { transform-origin: center; transform-box: fill-box; }
+[data-prism-icon-part="rail"] { animation: prism-va-rail 300ms cubic-bezier(.22, 1, .36, 1) both; }
+[data-prism-icon-part="pen"] { animation: prism-va-pen 360ms cubic-bezier(.22, 1, .36, 1) both; }
+[data-prism-icon-part="spark"] { animation: prism-va-spark 320ms 40ms cubic-bezier(.22, 1, .36, 1) both; }
+[data-prism-icon-part="plus"] { animation: prism-va-plus 300ms cubic-bezier(.22, 1, .36, 1) both; }
+[data-prism-icon-part="arrow"] { animation: prism-va-arrow 310ms cubic-bezier(.22, 1, .36, 1) both; }
+[data-prism-animated-glyph][data-prism-launching] [data-prism-icon-part="arrow"] { animation: prism-va-launch 350ms cubic-bezier(.22, 1, .36, 1) both; }
+
+@keyframes prism-va-rail { 45% { transform: translateX(2px); } }
+@keyframes prism-va-pen { 42% { transform: rotate(-9deg) translate(.6px, -.6px); } 76% { transform: rotate(4deg); } }
+@keyframes prism-va-spark { 48% { transform: scale(1.32) rotate(22deg); } }
+@keyframes prism-va-plus { to { transform: rotate(90deg); } }
+@keyframes prism-va-arrow { 48% { transform: translateY(-2.2px); } }
+@keyframes prism-va-launch { 25% { transform: translateY(2.4px) scale(.92); } 58% { transform: translateY(-4.6px) scale(1.06); } }
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  body[data-prism-icons="on"] [data-prism-original-glyph] { display: revert !important; }
+  body[data-prism-icons="on"] [data-prism-animated-glyph] { display: none !important; }
+  body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) [data-message-bubble]::before,
+  body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) [data-message-bubble]::after { transition: none !important; }
+}
+
+@media (forced-colors: active) {
+  body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) [data-message-bubble] {
+    background: Canvas !important;
+    outline: 1px solid CanvasText !important;
+    box-shadow: none !important;
+  }
+  body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) [data-message-bubble]::before,
+  body:is([data-prism-bubble="prism"], [data-prism-bubble="aura"]) [data-message-bubble]::after { display: none !important; }
+}

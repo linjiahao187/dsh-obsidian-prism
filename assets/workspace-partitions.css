@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+[data-prism-partition-hidden] { display:none !important; }
+.prism-dsh-partition-filter { padding: 4px 12px 7px; min-width: 0; }
+.prism-dsh-partition-filter select {
+  width:100%; padding:4px 7px; font:inherit; font-size:12px;
+  background:var(--prism-wash,#9991); color:inherit;
+  border:1px solid var(--prism-border-emphasis,#9994); border-radius:7px;
+}
+.prism-dsh-partition-editor, .prism-dsh-partition-names, .prism-dsh-partition-assignments {
+  display:flex; flex-direction:column; align-items:stretch; gap:6px; min-width:0;
+}
+.prism-dsh-partition-editor { padding:6px 4px; }
+.prism-dsh-partition-editor .dock-input { min-width:0; flex:1; }
+.prism-dsh-partition-assignments .dock-row-label { overflow-wrap:anywhere; }
